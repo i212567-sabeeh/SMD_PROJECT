@@ -101,8 +101,8 @@ data class TeamDraft(val name: String, val shortCode: String, val color: String)
         put("color", color)
     }
 
-    private companion object {
-        val SHORT_CODE = Regex("^[A-Z0-9]{2,4}$")
-        val COLOR = Regex("^#[0-9A-Fa-f]{6}$")
+    companion object {
+        internal val SHORT_CODE = Regex("^[A-Z0-9]{2,4}$")
+        private val COLOR = Regex("^#[0-9A-Fa-f]{6}$")
     }
 }

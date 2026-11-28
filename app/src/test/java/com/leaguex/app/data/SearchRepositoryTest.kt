@@ -54,6 +54,18 @@ class SearchRepositoryTest {
     }
 
     @Test
+    fun exactTeamCodesAreSearchableOnlineAndFromTheCache() = runTest {
+        remote.teams["t1"] = TeamRec("t1", "Rawal Lions", "R4L", captainId = "p1")
+        remote.teams["t2"] = TeamRec("t2", "Capital United", "R4LA", captainId = "p2")
+        val connectivity = FakeConnectivity(online = true)
+        val search = SearchRepository(remote, db, connectivity)
+
+        assertEquals(listOf("t1"), search.search("  r4l  ").teams.map { it.id })
+        connectivity.state.value = false
+        assertEquals(listOf("t1"), search.search("R4L").teams.map { it.id })
+    }
+
+    @Test
     fun cityAndPositionFilterOnlineAndCachedResults() = runTest {
         val connectivity = FakeConnectivity(online = true)
         val search = SearchRepository(remote, db, connectivity)

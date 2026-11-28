@@ -13,6 +13,7 @@ import com.leaguex.app.data.rows.PrefsRec
 import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.data.rows.TeamPreview
 import com.leaguex.app.data.rows.TeamRec
+import com.leaguex.app.domain.TeamDraft
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -198,8 +199,25 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
             limit(limit.toLong())
         }.decodeList()
 
-    override suspend fun searchTeams(query: String, limit: Int): List<TeamRec> =
-        table("teams").select { filter { ilike("name", likePattern(query)) }; limit(limit.toLong()) }.decodeList()
+    override suspend fun searchTeams(query: String, limit: Int): List<TeamRec> {
+        val text = query.trim()
+        val code = text.uppercase()
+        val couldBeCode = text.all { it.code < 128 } && TeamDraft.SHORT_CODE.matches(code)
+        return table("teams").select {
+            filter {
+                // Only code-shaped search terms go into a compound PostgREST filter.
+                if (couldBeCode) {
+                    or {
+                        ilike("name", likePattern(text))
+                        eq("short_code", code)
+                    }
+                } else {
+                    ilike("name", likePattern(text))
+                }
+            }
+            limit(limit.toLong())
+        }.decodeList()
+    }
 
     override suspend fun searchProfiles(query: String, position: String?, limit: Int, city: String?): List<ProfileRec> =
         table("profiles").select {

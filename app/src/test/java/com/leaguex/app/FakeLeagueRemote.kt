@@ -139,8 +139,13 @@ class FakeLeagueRemote : LeagueRemote {
 
     override suspend fun searchCompetitions(query: String, limit: Int, city: String?) =
         check().let { competitions.values.filter { it.name.contains(query.trim(), ignoreCase = true) && (city == null || it.city.equals(city, ignoreCase = true)) }.take(limit) }
-    override suspend fun searchTeams(query: String, limit: Int) =
-        check().let { teams.values.filter { it.name.contains(query.trim(), ignoreCase = true) }.take(limit) }
+    override suspend fun searchTeams(query: String, limit: Int): List<TeamRec> {
+        check()
+        val text = query.trim()
+        return teams.values.filter {
+            it.name.contains(text, ignoreCase = true) || it.shortCode.equals(text, ignoreCase = true)
+        }.take(limit)
+    }
     override suspend fun searchProfiles(query: String, position: String?, limit: Int, city: String?) =
         check().let {
             profiles.values.filter {
