@@ -5,11 +5,11 @@ import com.leaguex.app.data.Outcome
 import com.leaguex.app.data.attempt
 import com.leaguex.app.data.local.LocalDb
 import com.leaguex.app.data.net.Connectivity
+import com.leaguex.app.data.remote.Backend
 import com.leaguex.app.data.remote.LeagueRemote
 import com.leaguex.app.data.rows.EventRec
 import com.leaguex.app.data.rows.LineupRec
 import com.leaguex.app.data.rows.MatchRec
-import com.leaguex.app.data.remote.Backend
 import com.leaguex.app.data.sync.OutboxItem
 import com.leaguex.app.domain.ClockState
 import java.time.Instant
@@ -131,22 +131,26 @@ class MatchRepository(
         val removing = db.outbox().removingEventIds().toSet()
         if (id !in waiting) db.matches().upsert(remote.match(id))
         db.events().replaceFor(id, remote.events(id).filter { it.id !in removing }, waiting)
+        refreshLineups(id)
+    }
+
+    private suspend fun refreshLineups(id: String) {
         val before = db.withTransaction {
             if (id in db.outbox().matchIdsOfKind(OutboxItem.LINEUPS)) null else db.lineups().of(id).toSet()
-        }
-        if (before != null) {
-            val latest = remote.lineups(id)
-            db.withTransaction {
-                // The local lineup might have changed while the server request was in flight.
-                if (id !in db.outbox().matchIdsOfKind(OutboxItem.LINEUPS) && db.lineups().of(id).toSet() == before) {
-                    db.lineups().replaceFor(id, latest)
-                }
+        } ?: return
+        val latest = remote.lineups(id)
+        db.withTransaction {
+            // The local lineup might have changed while the server request was in flight.
+            val hasPendingEdit = id in db.outbox().matchIdsOfKind(OutboxItem.LINEUPS)
+            if (!hasPendingEdit && db.lineups().of(id).toSet() == before) {
+                db.lineups().replaceFor(id, latest)
             }
         }
     }
 
     suspend fun saveFixtures(competitionId: String, matches: List<NewMatch>): Outcome<Unit> = attempt(connectivity) {
-        remote.publishFixtures(competitionId, matches.map { it.columns() })
+        val fixtureColumns = matches.map(NewMatch::columns)
+        remote.publishFixtures(competitionId, fixtureColumns)
         val competition = remote.competition(competitionId)
         val fixtures = remote.matches(competitionId)
         db.withTransaction {
@@ -157,7 +161,11 @@ class MatchRepository(
 
     /** A new kick-off time or venue; the database tells followers the match moved. */
     suspend fun reschedule(id: String, kickoffAt: String?, venue: String?): Outcome<Unit> = attempt(connectivity) {
-        remote.updateMatch(id, buildJsonObject { put("kickoff_at", kickoffAt); put("venue", venue) })
+        val columns = buildJsonObject {
+            put("kickoff_at", kickoffAt)
+            put("venue", venue)
+        }
+        remote.updateMatch(id, columns)
         db.matches().upsert(remote.match(id))
     }
 }
