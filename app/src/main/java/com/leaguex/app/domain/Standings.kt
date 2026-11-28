@@ -34,33 +34,38 @@ object Standings {
         nameOf: (String) -> String = { it },
     ): List<StandingRow> {
         val finished = matches.filter { it.isFinished && it.homeTeamId != null && it.awayTeamId != null }
-        val rows = teamIds.associateWith { StandingRow(it) }.toMutableMap()
-        for (m in finished) {
-            val home = m.homeTeamId!!
-            val away = m.awayTeamId!!
-            rows[home] = rows.getOrPut(home) { StandingRow(home) }.add(m.homeScore, m.awayScore, rules)
-            rows[away] = rows.getOrPut(away) { StandingRow(away) }.add(m.awayScore, m.homeScore, rules)
-        }
-        val byRecord = rows.values.sortedWith(
+        val records = recordsFor(finished, teamIds, rules)
+        val ordered = records.values.sortedWith(
             compareByDescending<StandingRow> { it.pts }.thenByDescending { it.gd }.thenByDescending { it.gf },
         )
-        return byRecord
-            .groupBy { Triple(it.pts, it.gd, it.gf) }
-            .values
-            .flatMap { level ->
-                if (level.size == 1) level
-                else {
-                    val ids = level.map { it.teamId }.toSet()
-                    // When every team is level, head to head is the whole table again: names decide instead.
-                    val headToHead = if (level.size < rows.size) {
-                        table(finished.filter { it.homeTeamId in ids && it.awayTeamId in ids }, ids.toList(), rules)
-                            .associate { it.teamId to it.pts }
-                    } else {
-                        emptyMap()
-                    }
-                    level.sortedWith(compareByDescending<StandingRow> { headToHead[it.teamId] ?: 0 }.thenBy { nameOf(it.teamId) })
-                }
+        return ordered.groupBy { Triple(it.pts, it.gd, it.gf) }.values.flatMap { tied ->
+            if (tied.size == 1) return@flatMap tied
+            // When every team is level, head to head covers the whole table, so names decide.
+            val headToHead = if (tied.size < records.size) {
+                val ids = tied.map { it.teamId }.toSet()
+                val games = finished.filter { it.homeTeamId in ids && it.awayTeamId in ids }
+                recordsFor(games, ids, rules)
+            } else {
+                emptyMap()
             }
+            tied.sortedWith(compareByDescending<StandingRow> { headToHead[it.teamId]?.pts ?: 0 }
+                .thenBy { nameOf(it.teamId) })
+        }
+    }
+
+    private fun recordsFor(
+        matches: List<MatchRec>,
+        teamIds: Iterable<String>,
+        rules: PointsRules,
+    ): Map<String, StandingRow> {
+        val rows = teamIds.associateWith { StandingRow(it) }.toMutableMap()
+        for (match in matches) {
+            val home = match.homeTeamId ?: continue
+            val away = match.awayTeamId ?: continue
+            rows[home] = (rows[home] ?: StandingRow(home)).add(match.homeScore, match.awayScore, rules)
+            rows[away] = (rows[away] ?: StandingRow(away)).add(match.awayScore, match.homeScore, rules)
+        }
+        return rows
     }
 
     private fun StandingRow.add(scored: Int, conceded: Int, rules: PointsRules): StandingRow = when {
