@@ -6,10 +6,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.leaguex.app.R
-import com.leaguex.app.kit.Teams
 import com.leaguex.app.data.TableRow
 import com.leaguex.app.databinding.ItemTableHeadBinding
 import com.leaguex.app.databinding.ItemTableRowBinding
+import com.leaguex.app.kit.Teams
 import com.leaguex.app.kit.crest
 
 /**
@@ -26,11 +26,11 @@ class TableAdapter(
     private val head: Boolean = true,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
-    private val first = if (head) 1 else 0
+    private val headerCount = if (head) 1 else 0
 
-    override fun getItemCount() = rows.size + first
+    override fun getItemCount() = rows.size + headerCount
 
-    override fun getItemViewType(position: Int) = if (position < first) HEAD else ROW
+    override fun getItemViewType(position: Int) = if (position < headerCount) HEAD else ROW
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
         if (viewType == HEAD) BindingHolder(parent.inflateRow(ItemTableHeadBinding::inflate))
@@ -38,26 +38,30 @@ class TableAdapter(
 
     @Suppress("UNCHECKED_CAST")
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        if (position < first) {
-            val head = (holder as BindingHolder<ItemTableHeadBinding>).binding
-            listOf(head.w, head.d, head.l).forEach { it.isVisible = !short }
+        if (getItemViewType(position) == HEAD) {
+            val binding = (holder as BindingHolder<ItemTableHeadBinding>).binding
+            listOf(binding.w, binding.d, binding.l).forEach { it.isVisible = !short }
             return
         }
-        val r = rows[position - first]
-        val b = (holder as BindingHolder<ItemTableRowBinding>).binding
-        b.pos.text = r.pos.toString()
-        b.crest.crest(r.code)
-        b.teamName.text = Teams.name(r.code)
-        b.p.text = r.p.toString()
-        b.w.text = r.w.toString()
-        b.d.text = r.d.toString()
-        b.l.text = r.l.toString()
+        val row = rows[position - headerCount]
+        bindRow((holder as BindingHolder<ItemTableRowBinding>).binding, row)
+    }
+
+    private fun bindRow(b: ItemTableRowBinding, row: TableRow) {
+        b.pos.text = row.pos.toString()
+        b.crest.crest(row.code)
+        b.teamName.text = Teams.name(row.code)
+        b.p.text = row.p.toString()
+        b.w.text = row.w.toString()
+        b.d.text = row.d.toString()
+        b.l.text = row.l.toString()
         listOf(b.w, b.d, b.l).forEach { it.isVisible = !short }
-        b.gd.text = goalDifference(r.gd)
-        b.pts.text = r.pts.toString()
-        b.root.setBackgroundColor(if (r.code == highlight) ContextCompat.getColor(b.root.context, R.color.tint) else Color.TRANSPARENT)
-        b.playoffLine.isVisible = playoffAfter == r.pos
-        clickable(b.root, r, onClick)
+        b.gd.text = goalDifference(row.gd)
+        b.pts.text = row.pts.toString()
+        val background = if (row.code == highlight) ContextCompat.getColor(b.root.context, R.color.tint) else Color.TRANSPARENT
+        b.root.setBackgroundColor(background)
+        b.playoffLine.isVisible = playoffAfter == row.pos
+        clickable(b.root, row, onClick)
     }
 
     private companion object {
