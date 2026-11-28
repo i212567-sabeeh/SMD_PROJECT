@@ -2,8 +2,10 @@ package com.leaguex.app.captains
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.leaguex.app.Extras
 import com.leaguex.app.LeagueXActivity
@@ -24,7 +26,7 @@ import com.leaguex.app.kit.showMessage
 import com.leaguex.app.kit.value
 import com.leaguex.app.news.TeamActivity
 import com.leaguex.app.screen
-import androidx.lifecycle.lifecycleScope
+import java.time.Instant
 import kotlinx.coroutines.launch
 
 /**
@@ -53,28 +55,38 @@ class RegisterTeamActivity : LeagueXActivity() {
         b.competition.isVisible = false
         b.competitionAbout.isVisible = false
 
-        b.useYours.setOnClickListener { pickTeam() }
-        b.useYoursRadio.setOnClickListener { pickTeam() }
-        val create = android.view.View.OnClickListener { newTeam.launch(screen(EditTeamActivity::class)) }
+        bindActions()
+        graph.teams.observeCaptained().show { updateTeams(it) }
+        refresh({ graph.teams.refreshMine() })
+    }
+
+    private fun bindActions() {
+        val pick = View.OnClickListener { pickTeam() }
+        b.useYours.setOnClickListener(pick)
+        b.useYoursRadio.setOnClickListener(pick)
+        val create = View.OnClickListener { newTeam.launch(screen(EditTeamActivity::class)) }
         b.createNew.setOnClickListener(create)
         b.createNewRadio.setOnClickListener(create)
         b.send.setOnClickListener { send() }
+    }
 
-        graph.teams.observeCaptained().show { mine ->
-            teams = mine
-            chosen = mine.firstOrNull { it.id == pendingNewTeam } ?: chosen?.let { c -> mine.firstOrNull { it.id == c.id } } ?: mine.firstOrNull()
-            showChoice()
-        }
-        refresh({ graph.teams.refreshMine() })
+    private fun updateTeams(mine: List<TeamRec>) {
+        val previousId = chosen?.id
+        teams = mine
+        chosen = mine.firstOrNull { it.id == pendingNewTeam }
+            ?: mine.firstOrNull { it.id == previousId }
+            ?: mine.firstOrNull()
+        showChoice()
     }
 
     private fun showChoice() {
         val team = chosen
-        b.useYours.isVisible = team != null
-        b.useYours.isSelected = team != null
-        b.useYoursRadio.isChecked = team != null
-        b.createNew.isSelected = team == null
-        b.createNewRadio.isChecked = team == null
+        val hasTeam = team != null
+        b.useYours.isVisible = hasTeam
+        b.useYours.isSelected = hasTeam
+        b.useYoursRadio.isChecked = hasTeam
+        b.createNew.isSelected = !hasTeam
+        b.createNewRadio.isChecked = !hasTeam
         if (team != null) {
             b.useYoursCrest.crest(team.id)
             b.useYoursTeam.text = team.name
@@ -94,7 +106,11 @@ class RegisterTeamActivity : LeagueXActivity() {
     }
 
     private fun send() {
-        val team = chosen ?: return b.root.showMessage(getString(R.string.register_need_team), b.footer).let { }
+        val team = chosen
+        if (team == null) {
+            b.root.showMessage(getString(R.string.register_need_team), b.footer)
+            return
+        }
         val code = b.joinCode.value
         if (code.isEmpty()) return b.joinCode.showError(getString(R.string.register_need_code))
         b.joinCode.showError(null)
@@ -104,9 +120,10 @@ class RegisterTeamActivity : LeagueXActivity() {
             b.send.busy(false)
             when (outcome) {
                 is Outcome.Ok -> waiting(team, outcome.value)
-                is Outcome.Failed ->
-                    if (outcome.failure == Failure.NOT_FOUND) b.joinCode.showError(getString(R.string.register_bad_code))
-                    else b.root.showMessage(outcome.failure.message(this@RegisterTeamActivity), b.footer)
+                is Outcome.Failed -> when (outcome.failure) {
+                    Failure.NOT_FOUND -> b.joinCode.showError(getString(R.string.register_bad_code))
+                    else -> b.root.showMessage(outcome.failure.message(this@RegisterTeamActivity), b.footer)
+                }
             }
         }
     }
@@ -123,7 +140,7 @@ class RegisterTeamActivity : LeagueXActivity() {
         )
         b.waitingCrest.crest(team.id)
         b.waitingCompetition.text = competition.name
-        b.waitingSent.text = getString(R.string.register_sent_on, Dates.day(java.time.Instant.now()))
+        b.waitingSent.text = getString(R.string.register_sent_on, Dates.day(Instant.now()))
         b.backToTeam.setOnClickListener { startActivity(screen(TeamActivity::class).putExtra(Extras.ID, team.id)) }
     }
 }
