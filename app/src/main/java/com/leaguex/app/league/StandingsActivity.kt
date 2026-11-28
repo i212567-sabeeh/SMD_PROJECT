@@ -9,6 +9,7 @@ import com.leaguex.app.R
 import com.leaguex.app.Tab
 import com.leaguex.app.data.Outcome
 import com.leaguex.app.data.repo.MyCompetition
+import com.leaguex.app.data.rows.CompetitionRec
 import com.leaguex.app.data.rows.EventRec
 import com.leaguex.app.data.rows.MatchRec
 import com.leaguex.app.data.rows.MemberRec
@@ -74,18 +75,7 @@ class StandingsActivity : LeagueXActivity() {
         b.goalsHead.title.setText(R.string.standings_goals)
         b.assistsHead.title.setText(R.string.standings_assists)
         b.cardsHead.title.setText(R.string.standings_cards)
-        listOf(R.string.standings_table, R.string.standings_playoffs, R.string.standings_stats)
-            .forEach { b.tabs.addTab(b.tabs.newTab().setText(it).setTag(it), false) }
-        shownTab = if (versionOr(StandingsVersion.TABLE) == StandingsVersion.STATS) R.string.standings_stats else R.string.standings_table
-        b.tabs.getTabAt(if (shownTab == R.string.standings_stats) 2 else 0)?.select()
-        b.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) {
-                shownTab = tab.tag as Int
-                data?.let(::show)
-            }
-            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
-            override fun onTabReselected(tab: TabLayout.Tab) = Unit
-        })
+        bindTabs()
 
         val g = graph
         combine(g.competitions.observeMine(), g.competitions.observePicked(), g.connectivity.online, g.teams.observeMine()) { mine, picked, online, myTeams ->
@@ -106,6 +96,26 @@ class StandingsActivity : LeagueXActivity() {
                 }
             }
         }.show { render(it) }
+    }
+
+    private fun bindTabs() {
+        val tabs = listOf(R.string.standings_table, R.string.standings_playoffs, R.string.standings_stats)
+        for (title in tabs) {
+            b.tabs.addTab(b.tabs.newTab().setText(title).setTag(title), false)
+        }
+        shownTab = when (versionOr(StandingsVersion.TABLE)) {
+            StandingsVersion.STATS -> R.string.standings_stats
+            else -> R.string.standings_table
+        }
+        b.tabs.getTabAt(tabs.indexOf(shownTab))?.select()
+        b.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                shownTab = tab.tag as Int
+                data?.let(::show)
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
     }
 
     private fun membersOf(teams: List<TeamRec>) = graph.db.members().observeSquads(teams.map { it.id })
@@ -149,13 +159,14 @@ class StandingsActivity : LeagueXActivity() {
         }
     }
 
-    private fun table(d: StandingsData, c: com.leaguex.app.data.rows.CompetitionRec) {
+    private fun table(d: StandingsData, c: CompetitionRec) {
         b.tableArea.isVisible = true
-        val table = Standings.table(d.matches, d.teams.map { it.id }, PointsRules(c.pointsWin, c.pointsDraw, c.pointsLoss), Teams::name)
+        val rules = PointsRules(c.pointsWin, c.pointsDraw, c.pointsLoss)
+        val rankedTeams = Standings.table(d.matches, d.teams.map { it.id }, rules, Teams::name)
         b.table.showRows(
             TableAdapter(
-                table.mapIndexed { i, r -> r.row(i + 1) },
-                highlight = table.firstOrNull { it.teamId in d.myTeams }?.teamId,
+                rankedTeams.mapIndexed { index, team -> team.row(index + 1) },
+                highlight = rankedTeams.firstOrNull { it.teamId in d.myTeams }?.teamId,
                 playoffAfter = c.playoffTeams.takeIf { it > 0 },
                 onClick = { startActivity(screen(TeamActivity::class).putExtra(Extras.ID, it.code)) },
             ),
