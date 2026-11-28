@@ -2,6 +2,7 @@ package com.leaguex.app.league
 
 import android.os.Bundle
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
 import com.leaguex.app.Extras
 import com.leaguex.app.LeagueXActivity
@@ -177,24 +178,31 @@ class StandingsActivity : LeagueXActivity() {
         b.statsArea.isVisible = true
         val names = d.people.associate { it.id to it.fullName }
         val teamOf = d.members.associate { it.playerId to it.teamId }
-        fun teamName(player: String) = Teams.name(teamOf[player])
-        val goals = Stats.goals(d.events).take(5).map { PlayerRow(names[it.playerId] ?: "", teamName(it.playerId), Trail.Stat(it.value.toString())) to it.playerId }
-        val assists = Stats.assists(d.events).take(5).map { PlayerRow(names[it.playerId] ?: "", teamName(it.playerId), Trail.Stat(it.value.toString())) to it.playerId }
-        val cards = Stats.cards(d.events).take(5).map { PlayerRow(names[it.playerId] ?: "", teamName(it.playerId), Trail.Cards(it.yellow, it.red)) to it.playerId }
-        fun open(list: List<Pair<PlayerRow, String>>) = { row: PlayerRow ->
-            list.firstOrNull { it.first == row }?.let { startActivity(screen(PlayerActivity::class).putExtra(Extras.ID, it.second)) }
-            Unit
+        fun statRow(playerId: String, trail: Trail): Pair<PlayerRow, String> {
+            val row = PlayerRow(names[playerId].orEmpty(), Teams.name(teamOf[playerId]), trail)
+            return row to playerId
         }
+        val goals = Stats.goals(d.events).take(5).map { statRow(it.playerId, Trail.Stat(it.value.toString())) }
+        val assists = Stats.assists(d.events).take(5).map { statRow(it.playerId, Trail.Stat(it.value.toString())) }
+        val cards = Stats.cards(d.events).take(5).map { statRow(it.playerId, Trail.Cards(it.yellow, it.red)) }
         b.goalsHead.root.isVisible = goals.isNotEmpty()
         b.assistsHead.root.isVisible = assists.isNotEmpty()
         b.cardsHead.root.isVisible = cards.isNotEmpty()
-        b.goals.showRows(PlayerRowAdapter(goals.map { it.first }, compact = true, onClick = open(goals)))
-        b.assists.showRows(PlayerRowAdapter(assists.map { it.first }, compact = true, onClick = open(assists)))
-        b.cards.showRows(PlayerRowAdapter(cards.map { it.first }, compact = true, onClick = open(cards)))
+        showStatRows(b.goals, goals)
+        showStatRows(b.assists, assists)
+        showStatRows(b.cards, cards)
         if (goals.isEmpty() && assists.isEmpty() && cards.isEmpty()) {
             b.statsArea.isVisible = false
             b.playoffs.root.isVisible = true
             b.playoffs.bind(R.drawable.ic_leaderboard, getString(R.string.standings_no_stats_title), getString(R.string.standings_no_stats_body))
         }
+    }
+
+    private fun showStatRows(list: RecyclerView, rows: List<Pair<PlayerRow, String>>) {
+        val adapter = PlayerRowAdapter(rows.map { it.first }, compact = true, onClick = { selected ->
+            val player = rows.firstOrNull { it.first == selected }?.second
+            if (player != null) startActivity(screen(PlayerActivity::class).putExtra(Extras.ID, player))
+        })
+        list.showRows(adapter)
     }
 }
