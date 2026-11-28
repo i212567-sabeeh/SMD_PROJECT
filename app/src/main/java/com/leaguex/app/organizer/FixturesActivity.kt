@@ -46,52 +46,72 @@ class FixturesActivity : LeagueXActivity() {
         fitSystemBars(top = b.root, bottom = b.footer)
         b.top.title.setText(R.string.fixtures_title)
         backOn(b.top.back)
+        bindScheduleInputs()
 
-        val courts = resources.getStringArray(R.array.courts)
-        b.court1.text = courts[0]
-        b.court2.text = courts[1]
-        b.court1.isChecked = true
-        b.court2.isChecked = true
+        val g = graph
+        combine(g.competitions.observe(id), g.teams.observeApproved(id), g.matches.observeCompetition(id)) {
+            updatedCompetition, approvedTeams, publishedMatches -> Triple(updatedCompetition, approvedTeams, publishedMatches)
+        }.show { (updatedCompetition, approvedTeams, publishedMatches) ->
+            competition = updatedCompetition
+            teams = approvedTeams
+            existing = publishedMatches
+            preview()
+        }
+        refresh({ g.teams.refreshCompetitionTeams(id) }, { g.matches.refreshCompetition(id) })
+    }
+
+    private fun bindScheduleInputs() {
+        val courtNames = resources.getStringArray(R.array.courts)
+        val courtFields = listOf(b.court1, b.court2)
+        courtFields.forEachIndexed { index, field ->
+            field.text = courtNames[index]
+            field.isChecked = true
+        }
         for (field in listOf(b.start, b.kickoffs)) {
             field.isFocusable = false
             field.isCursorVisible = false
         }
         b.start.setOnClickListener {
-            DatePickerDialog(this, { _, y, m, d -> start = LocalDate.of(y, m + 1, d); preview() }, start.year, start.monthValue - 1, start.dayOfMonth).show()
+            DatePickerDialog(
+                this,
+                { _, year, month, day ->
+                    start = LocalDate.of(year, month + 1, day)
+                    preview()
+                },
+                start.year, start.monthValue - 1, start.dayOfMonth,
+            ).show()
         }
         b.kickoffs.setOnClickListener {
-            TimePickerDialog(this, { _, h, min -> kickoff = LocalTime.of(h, min); preview() }, kickoff.hour, kickoff.minute, false).show()
+            TimePickerDialog(
+                this,
+                { _, hour, minute ->
+                    kickoff = LocalTime.of(hour, minute)
+                    preview()
+                },
+                kickoff.hour, kickoff.minute, false,
+            ).show()
         }
-        b.court1.setOnCheckedChangeListener { _, _ -> preview() }
-        b.court2.setOnCheckedChangeListener { _, _ -> preview() }
+        courtFields.forEach { it.setOnCheckedChangeListener { _, _ -> preview() } }
         b.publish.setOnClickListener {
-            act(b.publish, { graph.matches.saveFixtures(id, if (existing.isEmpty()) plan() else emptyList()) }) { finish() }
+            act(b.publish, {
+                val fixtures = if (existing.isEmpty()) plan() else emptyList()
+                graph.matches.saveFixtures(id, fixtures)
+            }) { finish() }
         }
-
-        val g = graph
-        combine(g.competitions.observe(id), g.teams.observeApproved(id), g.matches.observeCompetition(id)) { c, t, m -> Triple(c, t, m) }
-            .show { (c, t, m) ->
-                competition = c
-                teams = t
-                existing = m
-                preview()
-            }
-        refresh({ g.teams.refreshCompetitionTeams(id) }, { g.matches.refreshCompetition(id) })
     }
 
     /** The whole season's matches, with their kick-off times and courts. */
     private fun plan(): List<NewMatch> {
         val c = competition ?: return emptyList()
-        val courts = listOfNotNull(b.court1.text.toString().takeIf { b.court1.isChecked }, b.court2.text.toString().takeIf { b.court2.isChecked })
+        val courts = listOf(b.court1, b.court2).filter { it.isChecked }.map { it.text.toString() }
             .ifEmpty { listOf(b.court1.text.toString()) }
         val slotMinutes = 2L * c.halfMinutes + 15
         return Fixtures.roundRobin(teams.map { it.id }, c.homeAndAway).flatMap { round ->
             val day = start.plusWeeks((round.number - 1).toLong())
-            round.pairs.mapIndexed { i, (home, away) ->
-                val slot = i / courts.size
-                val time = kickoff.plusMinutes(slot * slotMinutes)
-                val court = courts[i % courts.size]
-                NewMatch(round.number, home, away, Dates.iso(day, time), listOfNotNull(c.venue, court).joinToString(", "))
+            round.pairs.mapIndexed { index, (home, away) ->
+                val time = kickoff.plusMinutes(index / courts.size * slotMinutes)
+                val venue = listOfNotNull(c.venue, courts[index % courts.size]).joinToString(", ")
+                NewMatch(round.number, home, away, Dates.iso(day, time), venue)
             }
         }
     }
