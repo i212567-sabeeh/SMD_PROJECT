@@ -32,16 +32,19 @@ begin
     raise exception 'At least one fixture is required' using errcode = '22023';
   end if;
 
+  with approved_teams as (
+    select team_id
+    from public.competition_teams
+    where competition_id = p_competition_id and status = 'approved'
+  )
   insert into public.matches (competition_id, round, home_team_id, away_team_id, kickoff_at, venue)
   select distinct on (f.round, f.home_team_id, f.away_team_id)
     p_competition_id, f.round, f.home_team_id, f.away_team_id, f.kickoff_at, f.venue
   from jsonb_to_recordset(p_matches) as f (
     round integer, home_team_id uuid, away_team_id uuid, kickoff_at timestamptz, venue text
   )
-  join public.competition_teams home on home.competition_id = p_competition_id
-    and home.team_id = f.home_team_id and home.status = 'approved'
-  join public.competition_teams away on away.competition_id = p_competition_id
-    and away.team_id = f.away_team_id and away.status = 'approved'
+  join approved_teams home on home.team_id = f.home_team_id
+  join approved_teams away on away.team_id = f.away_team_id
   where f.home_team_id <> f.away_team_id;
 
   get diagnostics inserted = row_count;
