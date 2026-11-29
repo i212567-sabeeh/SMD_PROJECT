@@ -60,12 +60,12 @@ fun classify(e: Throwable): Failure = when (e) {
 
 /**
  * The [Failure] for an HTTP [status], where a Postgres error [code] says more: 42501 is a row-level security refusal,
- * 23505 a duplicate key, and PGRST116 a single row that wasn't there.
+ * 23505 a duplicate key, PGRST116 a single row that wasn't there, and P0002 a join or invite code that matches nothing.
  */
 fun classifyStatus(status: Int, code: String?): Failure = when {
     code == "42501" -> Failure.NOT_ALLOWED
     code == "23505" -> Failure.CONFLICT
-    code == "PGRST116" -> Failure.NOT_FOUND
+    code == "PGRST116" || code == "P0002" -> Failure.NOT_FOUND
     status == 401 -> Failure.NOT_SIGNED_IN
     status == 403 -> Failure.NOT_ALLOWED
     status == 404 -> Failure.NOT_FOUND

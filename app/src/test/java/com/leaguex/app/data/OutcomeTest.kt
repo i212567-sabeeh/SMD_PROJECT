@@ -43,5 +43,7 @@ class OutcomeTest {
         assertEquals(Failure.NOT_ALLOWED, classifyStatus(400, "42501"))
         assertEquals(Failure.CONFLICT, classifyStatus(400, "23505"))
         assertEquals(Failure.NOT_FOUND, classifyStatus(406, "PGRST116"))
+        // request_entry and join_team raise no_data_found for a code that matches nothing.
+        assertEquals(Failure.NOT_FOUND, classifyStatus(400, "P0002"))
     }
 }
