@@ -11,6 +11,7 @@ import com.leaguex.app.data.rows.PrefsRec
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The kinds of push a competition sends, as the database names their topics. */
 enum class PushKind(val key: String) {
@@ -103,6 +104,12 @@ class TopicSync(private val client: TopicClient, private val store: SharedPrefer
             store.edit().putStringSet(KEY, have).apply()
         }
     }
+
+    /**
+     * Drops every topic, giving up after [timeoutMillis]: offline, Firebase can't confirm until the connection
+     * returns (it still finishes then). True when everything was dropped in time.
+     */
+    suspend fun clear(timeoutMillis: Long = 3_000): Boolean = withTimeoutOrNull(timeoutMillis) { apply(emptySet()) } != null
 
     private companion object {
         const val KEY = "topics"

@@ -34,7 +34,7 @@ import com.leaguex.app.kit.rows.showRows
 import com.leaguex.app.kit.showMessage
 import com.leaguex.app.matchday.LineupsActivity
 import com.leaguex.app.matchday.RecordMatchActivity
-import com.leaguex.app.organizer.DashboardActivity
+import com.leaguex.app.organizer.showEditMatch
 import com.leaguex.app.screen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -141,7 +141,7 @@ class MatchActivity : LeagueXActivity() {
             b.organize.isVisible = true
             b.setLineUps.setOnClickListener { startActivity(screen(LineupsActivity::class).putExtra(Extras.ID, m.id)) }
             b.record.setOnClickListener { startActivity(screen(RecordMatchActivity::class).putExtra(Extras.ID, m.id)) }
-            b.edit.setOnClickListener { startActivity(screen(DashboardActivity::class).putExtra(Extras.ID, m.competitionId)) }
+            b.edit.setOnClickListener { showEditMatch(m) }
         }
     }
 

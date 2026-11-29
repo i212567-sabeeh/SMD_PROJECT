@@ -36,6 +36,11 @@ class AnnouncementRepository(
         db.announcements().replaceFor(competitionId, remote.announcements(competitionId))
     }
 
+    /** Loads one announcement (opened from a notification, say) that the phone may not have saved yet. */
+    suspend fun refreshOne(id: String): Outcome<Unit> = attempt(connectivity) {
+        db.announcements().upsert(remote.announcement(id) ?: throw NoSuchElementException(id))
+    }
+
     /** Posts [title] and [body] (both needed) to [audience], with a push when [push]. */
     suspend fun post(competitionId: String, title: String, body: String, audience: String, push: Boolean): Outcome<AnnouncementRec> {
         if (auth.userId == null) return Outcome.Failed(Failure.NOT_SIGNED_IN)

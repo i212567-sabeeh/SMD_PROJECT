@@ -57,4 +57,18 @@
     <string name="channel_schedule">Schedule changes</string>
     <string name="channel_news">Announcements</string>
     <string name="channel_account">Your teams and requests</string>
+
+    <!-- Settings on real data. -->
+    <string name="settings_offline_small">Under 1 MB saved</string>
+    <string name="settings_note_reminders">reminders</string>
+    <string name="settings_note_scores">scores</string>
+    <string name="settings_note_schedule">schedule changes</string>
+    <string name="settings_note_news">announcements</string>
+    <string name="settings_notifications_off">All off</string>
+    <string name="settings_unsent_title">Some changes haven’t uploaded</string>
+    <plurals name="settings_unsent_body">
+        <item quantity="one">%1$d change is still waiting to upload. Logging out now loses it.</item>
+        <item quantity="other">%1$d changes are still waiting to upload. Logging out now loses them.</item>
+    </plurals>
+    <string name="settings_log_out_anyway">Log out anyway</string>
 </resources>

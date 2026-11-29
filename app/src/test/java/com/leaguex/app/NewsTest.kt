@@ -81,3 +81,23 @@ class NotificationsTest {
         assertEquals("m1", opened?.getStringExtra(Extras.ID))
     }
 }
+
+/** An announcement opened from a notification loads from the backend when the phone hasn't saved it yet. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w412dp-h917dp-xxhdpi")
+class AnnouncementPageTest {
+
+    private val app: LeagueXApp get() = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun anAnnouncementNotSavedYetLoadsFromTheBackend() {
+        app.graph.fakes.auth.signedInAs = "me"
+        app.graph.fakes.league.announcements += AnnouncementRec("a1", "c1", "Matchday 6 moves to Court 1", "Court 2 is closed for maintenance.", authorId = "org", createdAt = "2026-11-30T10:00:00+05:00")
+        val screen = FlowHarness.open(app.screen(com.leaguex.app.news.AnnouncementActivity::class).putExtra(Extras.ID, "a1"))
+        assertTrue("the announcement loads", TestViews.waitFor { TestViews.textOf(screen.window.decorView).contains("Matchday 6 moves to Court 1") })
+        val shown = TestViews.textOf(screen.window.decorView)
+        assertTrue(shown, shown.contains("Court 2 is closed for maintenance."))
+        assertTrue("no sample text: $shown", !shown.contains("F-9"))
+    }
+}
+

@@ -6,6 +6,10 @@ import androidx.core.view.isVisible
 import com.leaguex.app.Extras
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
+import com.leaguex.app.data.Failure
+import com.leaguex.app.data.Outcome
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.leaguex.app.databinding.ActivityAnnouncementBinding
 import com.leaguex.app.graph
 import com.leaguex.app.kit.Dates
@@ -34,6 +38,13 @@ class AnnouncementActivity : LeagueXActivity() {
         val id = intent.getStringExtra(Extras.ID).orEmpty()
 
         val g = graph
+        b.headline.setText(R.string.news_loading)
+        b.body.text = ""
+        // Opened from a notification, the announcement may not be on the phone yet.
+        lifecycleScope.launch {
+            val loaded = g.announcements.refreshOne(id)
+            if (loaded is Outcome.Failed && loaded.failure == Failure.NOT_FOUND) b.headline.setText(R.string.news_missing)
+        }
         g.announcements.observeOne(id).flatMapLatest { a ->
             if (a == null) flowOf(null) else g.profiles.observe(a.authorId).map { author -> a to author }
         }.show { pair ->

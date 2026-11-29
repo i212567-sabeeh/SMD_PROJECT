@@ -82,7 +82,7 @@ class PlayerRepository(
         db.matches().upsert(*matches.filter { it.id !in waiting }.toTypedArray())
     }
 
-    private fun List<EventRec>.goalsOf(player: String, match: String) = count { it.matchId == match && it.kind == EventRec.GOAL && it.playerId == player }
+    private fun List<EventRec>.goalsOf(player: String, match: String) = count { it.matchId == match && it.kind == EventRec.GOAL && !it.isOwnGoal && it.playerId == player }
 
     private fun List<EventRec>.assistsOf(player: String, match: String) = count { it.matchId == match && it.kind == EventRec.GOAL && it.assistId == player }
 

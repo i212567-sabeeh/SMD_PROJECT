@@ -165,7 +165,13 @@ data class EventRec(
         const val PERIOD = "period"
         const val PEN_SCORED = "pen_scored"
         const val PEN_MISSED = "pen_missed"
+
+        /** The note on a goal a player scored into their own net: it counts for the other team, not for them. */
+        const val NOTE_OWN_GOAL = "Own goal"
+        const val NOTE_PENALTY = "Penalty"
     }
+
+    val isOwnGoal: Boolean get() = kind == GOAL && note == NOTE_OWN_GOAL
 }
 
 /** A competition announcement (`announcements`), for everyone following or for captains only. */

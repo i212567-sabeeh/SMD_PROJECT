@@ -6,6 +6,7 @@
 //   PUSH_SECRET               a long random string, also saved in the database's Vault as push_secret
 //
 // Deploy it with "Verify JWT" off: the database has no user session, and PUSH_SECRET is what protects the function.
+// Checked by ../../tests/push-message.test.mjs (node --test).
 
 type ServiceAccount = { project_id: string; client_email: string; private_key: string; token_uri?: string };
 
@@ -22,6 +23,26 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const TOPIC = /^[a-zA-Z0-9\-_.~%]+$/;
 
 let cached: { token: string; expires: number } | null = null;
+
+/** True only when the request carries the configured shared secret. */
+export function authorized(request: Request, secret: string | undefined): boolean {
+  return !!secret && request.headers.get("x-push-secret") === secret;
+}
+
+/**
+ * The FCM message for a push: data only, with the title and body inside, so the app itself always shows it on the
+ * kind's channel with a tap that opens the match or announcement (a notification payload would be shown by Android
+ * and open the app's start screen instead). Empty data values are left out; FCM wants strings.
+ */
+export function fcmMessage(topic: string, title: string, body: string, data: Record<string, unknown> | undefined) {
+  const values: Record<string, string> = {};
+  for (const [key, value] of Object.entries(data ?? {})) {
+    if (value !== null && value !== undefined && value !== "") values[key] = String(value);
+  }
+  const channel = CHANNELS[values.kind ?? ""] ?? "account";
+  Object.assign(values, { channel, title, body });
+  return { message: { topic, data: values, android: { priority: "HIGH" } } };
+}
 
 function base64url(data: ArrayBuffer | string): string {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
@@ -68,10 +89,10 @@ async function accessToken(account: ServiceAccount): Promise<string> {
   return cached.token;
 }
 
-Deno.serve(async (request) => {
+/** Handles one request from the database: checks the secret and the message, then sends it to Firebase. */
+export async function handle(request: Request, env: (name: string) => string | undefined): Promise<Response> {
   if (request.method !== "POST") return new Response("Only POST", { status: 405 });
-  const secret = Deno.env.get("PUSH_SECRET");
-  if (!secret || request.headers.get("x-push-secret") !== secret) return new Response("Unauthorized", { status: 401 });
+  if (!authorized(request, env("PUSH_SECRET"))) return new Response("Unauthorized", { status: 401 });
 
   let payload: { topic?: unknown; title?: unknown; body?: unknown; data?: Record<string, unknown> };
   try {
@@ -84,27 +105,10 @@ Deno.serve(async (request) => {
     return new Response("A message needs a topic and a title", { status: 400 });
   }
 
-  const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
+  const raw = env("FIREBASE_SERVICE_ACCOUNT");
   if (!raw) return new Response("FIREBASE_SERVICE_ACCOUNT isn't set", { status: 500 });
   const account = JSON.parse(raw) as ServiceAccount;
-
-  // FCM's data values must be strings; empty ones are left out.
-  const values: Record<string, string> = {};
-  for (const [key, value] of Object.entries(data ?? {})) {
-    if (value !== null && value !== undefined && value !== "") values[key] = String(value);
-  }
-  const channel = CHANNELS[values.kind ?? ""] ?? "account";
-  const text = typeof body === "string" ? body : "";
-  Object.assign(values, { channel, title, body: text });
-
-  const message = {
-    message: {
-      topic,
-      notification: { title, body: text },
-      data: values,
-      android: { priority: "HIGH", notification: { channel_id: channel } },
-    },
-  };
+  const message = fcmMessage(topic, title, typeof body === "string" ? body : "", data);
   try {
     const sent = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
       method: "POST",
@@ -115,4 +119,9 @@ Deno.serve(async (request) => {
   } catch (error) {
     return new Response(String(error), { status: 502 });
   }
-});
+}
+
+// On Supabase (Deno) this file is the function; under Node's test runner it's only imported.
+// deno-lint-ignore no-explicit-any
+const deno = (globalThis as any).Deno;
+if (deno?.serve) deno.serve((request: Request) => handle(request, (name) => deno.env.get(name)));

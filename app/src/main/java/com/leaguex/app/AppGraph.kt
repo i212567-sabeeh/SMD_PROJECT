@@ -13,6 +13,7 @@ import com.leaguex.app.data.repo.NotificationRepository
 import com.leaguex.app.data.repo.CompetitionRepository
 import com.leaguex.app.data.repo.MatchRepository
 import com.leaguex.app.data.repo.PickedCompetition
+import com.leaguex.app.data.repo.PrefsSessionStore
 import com.leaguex.app.data.repo.PlayerRepository
 import com.leaguex.app.data.repo.ProfileRepository
 import com.leaguex.app.data.repo.SearchRepository
@@ -45,7 +46,7 @@ class AppGraph(
 ) {
     val imageApi: ImageApi by lazy(makeImageApi)
 
-    val auth: AuthRepository by lazy { AuthRepository(remotes.auth, db, connectivity) }
+    val auth: AuthRepository by lazy { AuthRepository(remotes.auth, db, connectivity, PrefsSessionStore(context)) }
     val profiles: ProfileRepository by lazy { ProfileRepository(remotes.profiles, db, connectivity, auth, requestSync) }
     val picked: PickedCompetition by lazy { PickedCompetition(context) }
     val competitions: CompetitionRepository by lazy { CompetitionRepository(remotes.league, db, connectivity, auth, picked) }

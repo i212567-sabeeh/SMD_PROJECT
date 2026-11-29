@@ -5,10 +5,23 @@ import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Accounts on the backend: sign up and confirm with an emailed code, log in, reset a password with a code, log out. */
+/** What the accounts client knows about its saved session right now. */
+enum class SessionState {
+    SIGNED_IN,
+
+    /** No session at all, or the server ended it (its refresh token was refused). */
+    SIGNED_OUT,
+
+    /** Still loading, or it couldn't refresh (offline): the person may well still be signed in. */
+    UNKNOWN,
+}
+
 interface AuthRemote {
     /** The signed-in account, once the saved session has loaded; null when no one is signed in. */
     suspend fun currentUserId(): String?
@@ -29,6 +42,9 @@ interface AuthRemote {
 
     /** The signed-in session's access token, for calls made without the Supabase client (image uploads). */
     suspend fun accessToken(): String?
+
+    /** The saved session's state, waiting a few seconds at most for it to load. */
+    suspend fun sessionState(): SessionState
 }
 
 /** A refusal from the accounts server, by its error code (for example "invalid_credentials"). */
@@ -86,6 +102,15 @@ class SupabaseAuthRemote(private val client: () -> SupabaseClient) : AuthRemote 
 
     override suspend fun refreshSession() {
         auth.refreshCurrentSession()
+    }
+
+    override suspend fun sessionState(): SessionState {
+        withTimeoutOrNull(3_000) { auth.awaitInitialization() }
+        return when (auth.sessionStatus.value) {
+            is SessionStatus.Authenticated -> SessionState.SIGNED_IN
+            is SessionStatus.NotAuthenticated -> SessionState.SIGNED_OUT
+            else -> SessionState.UNKNOWN
+        }
     }
 
     override suspend fun accessToken(): String? {

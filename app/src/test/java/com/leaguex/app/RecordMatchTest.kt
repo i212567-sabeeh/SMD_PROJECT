@@ -127,3 +127,32 @@ class RecordMatchRestoreTest {
         assertEquals("1–0", again.findViewById<TextView>(R.id.score).text.toString())
     }
 }
+
+/** The organizer can move any fixture from its Match page, not only the competition's next one. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w412dp-h917dp-xxhdpi")
+class MatchPageEditTest {
+
+    private val app: LeagueXApp get() = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun editOnAMatchPageMovesThatMatch() {
+        app.graph.fakes.auth.signedInAs = "me"
+        app.graph.fakes.league.me = "me"
+        val later = MatchRec("m9", "c1", 7, homeTeamId = MatchDay.HOME, awayTeamId = MatchDay.AWAY, venue = "Court 1", kickoffAt = "2026-12-14T14:00:00Z")
+        MatchDay.seed(app, later.copy(id = MatchDay.MATCH, round = 1))
+        runBlocking { app.graph.db.matches().upsert(later) }
+        app.graph.fakes.league.matches["m9"] = later
+        val page = FlowHarness.open(app.screen(com.leaguex.app.league.MatchActivity::class).putExtra(Extras.ID, "m9"))
+        val edit = page.findViewById<View>(R.id.edit)
+        assertTrue("the organizer can edit", TestViews.waitFor { edit.isShown })
+        edit.performClick()
+        TestViews.idle()
+        val sheet = sheet()
+        assertTrue("Edit match opens over the page", sheet != null)
+        sheet!!.window!!.decorView.findViewById<AutoCompleteTextView>(R.id.court).setText("Court 2", false)
+        sheet.window!!.decorView.findViewById<View>(R.id.save).performClick()
+        assertTrue("that match moved: ${app.graph.fakes.league.matches["m9"]?.venue}", TestViews.waitFor { app.graph.fakes.league.matches["m9"]?.venue == "Court 2" })
+    }
+}
+

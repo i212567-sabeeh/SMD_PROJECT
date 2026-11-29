@@ -223,6 +223,7 @@ class FakeLeagueRemote : LeagueRemote {
         return a
     }
 
+    override suspend fun announcement(id: String) = check().let { announcements.firstOrNull { it.id == id } }
     override suspend fun notifications() = check().let { notifications.filter { it.userId == me } }
     override suspend fun markRead(id: String, at: String) {
         check()

@@ -76,6 +76,10 @@ interface OutboxDao {
     @Query("SELECT COUNT(*) FROM outbox")
     fun observeCount(): Flow<Int>
 
+    /** Events removed here whose delete hasn't uploaded yet: a refresh mustn't bring them back. */
+    @Query("SELECT entityId FROM outbox WHERE kind = 'event_delete' AND entityId IS NOT NULL")
+    suspend fun removingEventIds(): List<String>
+
     @Query("DELETE FROM outbox WHERE kind = 'event_insert' AND entityId = :eventId")
     suspend fun deleteEventInsert(eventId: String): Int
 

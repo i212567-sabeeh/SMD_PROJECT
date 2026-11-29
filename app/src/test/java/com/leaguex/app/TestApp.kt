@@ -5,6 +5,7 @@ import com.leaguex.app.data.local.LocalDb
 import com.leaguex.app.data.net.Connectivity
 import com.leaguex.app.data.remote.AuthRemote
 import com.leaguex.app.data.remote.AuthRemoteException
+import com.leaguex.app.data.remote.SessionState
 import com.leaguex.app.data.remote.ProfileChange
 import com.leaguex.app.data.remote.ProfileRemote
 import com.leaguex.app.data.remote.Remotes
@@ -81,6 +82,10 @@ class FakeAuthRemote : AuthRemote {
     }
 
     override suspend fun accessToken(): String? = signedInAs?.let { "token-$it" }
+
+    /** What the client reports about its session; by default it follows [signedInAs]. */
+    var state: SessionState? = null
+    override suspend fun sessionState(): SessionState = state ?: if (signedInAs != null) SessionState.SIGNED_IN else SessionState.SIGNED_OUT
 }
 
 /** Profiles kept in memory. */

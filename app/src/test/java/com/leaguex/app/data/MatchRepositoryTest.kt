@@ -1,0 +1,81 @@
+package com.leaguex.app.data
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.leaguex.app.FakeAuthRemote
+import com.leaguex.app.FakeConnectivity
+import com.leaguex.app.FakeLeagueRemote
+import com.leaguex.app.FakeProfileRemote
+import com.leaguex.app.data.local.LocalDb
+import com.leaguex.app.data.repo.MatchRepository
+import com.leaguex.app.data.rows.EventRec
+import com.leaguex.app.data.rows.MatchRec
+import com.leaguex.app.data.sync.OutboxItem
+import com.leaguex.app.data.sync.SyncProcessor
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** MatchRepositoryTest: removing an event recorded by mistake removes it everywhere, and refreshes don't bring it back. */
+@RunWith(AndroidJUnit4::class)
+class MatchRepositoryTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val db = LocalDb.inMemory(context)
+    private val connectivity = FakeConnectivity()
+    private val league = FakeLeagueRemote()
+    private val matches = MatchRepository(league, db, connectivity)
+    private val sync = SyncProcessor(db, league, FakeProfileRemote(), FakeAuthRemote().apply { signedInAs = "me" })
+
+    private val match = MatchRec("m1", "c1", 1, homeTeamId = "t1", awayTeamId = "t2", status = MatchRec.STATUS_LIVE)
+    private val goal = EventRec("e1", "m1", EventRec.GOAL, "t1", "p1", minute = 3, recordedAt = "2026-11-30T14:00:00Z")
+
+    private suspend fun localEvents() = db.events().of("m1").map { it.id }
+
+    @Test
+    fun removingAnEventWhoseUploadWasTriedStillDeletesItOnTheServer() = runTest {
+        db.matches().upsert(match)
+        league.matches["m1"] = match
+        matches.recordEvent(goal, "Goal", "MAR vs RAW")
+        // The upload reached the server, but the answer was lost: the change is still waiting, already tried once.
+        league.events["e1"] = goal
+        val waiting = db.outbox().observe().first().single()
+        db.outbox().upsert(waiting.copy(attempts = 1))
+
+        matches.removeEvent(goal, "Event removed", "MAR vs RAW")
+        assertTrue("a delete waits to upload", db.outbox().observe().first().any { it.kind == OutboxItem.EVENT_DELETE })
+        sync.runOnce()
+        assertTrue("the server no longer has it", "e1" !in league.events)
+    }
+
+    @Test
+    fun aRefreshDoesNotBringBackAnEventWaitingToBeDeleted() = runTest {
+        league.matches["m1"] = match
+        league.events["e1"] = goal
+        matches.refreshMatch("m1")
+        assertEquals(listOf("e1"), localEvents())
+
+        connectivity.state.value = false
+        matches.removeEvent(goal, "Event removed", "MAR vs RAW")
+        connectivity.state.value = true
+        // Back online, a refresh runs before the delete has uploaded.
+        matches.refreshMatch("m1")
+        assertTrue("the removed goal stays removed: ${localEvents()}", localEvents().isEmpty())
+        matches.refreshCompetition("c1")
+        assertTrue("and after a competition refresh: ${localEvents()}", localEvents().isEmpty())
+    }
+
+    @Test
+    fun aRefreshClearsEventsTheServerNoLongerHas() = runTest {
+        league.matches["m1"] = match
+        db.matches().upsert(match)
+        db.events().upsert(goal)
+        // Another phone removed the match's only event.
+        matches.refreshCompetition("c1")
+        assertTrue("the ghost goal is gone: ${localEvents()}", localEvents().isEmpty())
+    }
+}

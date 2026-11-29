@@ -151,6 +151,14 @@ class StatsTest {
         assertEquals(setOf(StatLine("usman", 1), StatLine("hamza", 1)), Stats.assists(events).toSet())
         assertEquals(CardLine("faizan", yellow = 1, red = 1), Stats.cards(events).first())
     }
+
+    @Test
+    fun anOwnGoalCountsForTheTeamNotTheScorer() {
+        val own = EventRec("og1", "m", EventRec.GOAL, teamId = "mar", playerId = "ali", note = EventRec.NOTE_OWN_GOAL, recordedAt = "")
+        val events = listOf(own, event(EventRec.GOAL, "zain"))
+        assertEquals(listOf(StatLine("zain", 1)), Stats.goals(events))
+        assertEquals(0, Stats.playerRecord("ali", events, emptyList()).goals)
+    }
 }
 
 class ClockStateTest {

@@ -58,14 +58,18 @@ class MatchRepository(
         onQueued()
     }
 
-    /** Removes a wrongly recorded event; one that hasn't uploaded yet is simply forgotten. */
+    /**
+     * Removes a wrongly recorded event. Its waiting upload is dropped, and a delete is always queued too: the upload
+     * may already have reached the server (or be on its way), and deleting an event that isn't there does nothing.
+     */
     suspend fun removeEvent(event: EventRec, label: String, detail: String) {
         db.events().delete(event.id)
         recount(event.matchId)
-        if (db.outbox().deleteEventInsert(event.id) == 0) {
-            db.outbox().upsert(OutboxItem(kind = OutboxItem.EVENT_DELETE, payload = event.id, label = label, detail = detail, matchId = event.matchId))
-            onQueued()
-        }
+        db.outbox().deleteEventInsert(event.id)
+        db.outbox().upsert(
+            OutboxItem(kind = OutboxItem.EVENT_DELETE, payload = event.id, label = label, detail = detail, matchId = event.matchId, entityId = event.id),
+        )
+        onQueued()
     }
 
     /** The clock, period and status, saved at once; only the latest state waits to upload. */
@@ -109,18 +113,24 @@ class MatchRepository(
 
     fun observeLineups(matchId: String): Flow<List<LineupRec>> = db.lineups().observe(matchId)
 
-    /** A competition's matches and their events, keeping anything recorded here that hasn't uploaded yet. */
+    /**
+     * A competition's matches and their events, keeping anything recorded here that hasn't uploaded yet. Every match
+     * gets the server's events, so one whose last event was removed elsewhere is left with none.
+     */
     suspend fun refreshCompetition(competitionId: String): Outcome<Unit> = attempt(connectivity) {
         val waiting = pending()
-        db.matches().replaceCompetition(competitionId, remote.matches(competitionId), waiting)
-        val events = remote.eventsOfCompetition(competitionId)
-        for ((matchId, ofMatch) in events.groupBy { it.matchId }) db.events().replaceFor(matchId, ofMatch, waiting)
+        val removing = db.outbox().removingEventIds().toSet()
+        val matches = remote.matches(competitionId)
+        db.matches().replaceCompetition(competitionId, matches, waiting)
+        val events = remote.eventsOfCompetition(competitionId).filter { it.id !in removing }.groupBy { it.matchId }
+        for (m in matches) db.events().replaceFor(m.id, events[m.id].orEmpty(), waiting)
     }
 
     suspend fun refreshMatch(id: String): Outcome<Unit> = attempt(connectivity) {
         val waiting = pending()
+        val removing = db.outbox().removingEventIds().toSet()
         if (id !in waiting) db.matches().upsert(remote.match(id))
-        db.events().replaceFor(id, remote.events(id), waiting)
+        db.events().replaceFor(id, remote.events(id).filter { it.id !in removing }, waiting)
         db.lineups().replaceFor(id, remote.lineups(id))
     }
 

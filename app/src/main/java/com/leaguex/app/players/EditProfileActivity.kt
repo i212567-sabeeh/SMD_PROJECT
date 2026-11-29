@@ -34,6 +34,9 @@ class EditProfileActivity : LeagueXActivity() {
     private val me: String by lazy { graph.auth.userId.orEmpty() }
     private var online = true
 
+    /** The phone number the form started with: Save leaves it alone unless it was changed. */
+    private var loadedPhone: String? = null
+
     private val picker = PhotoPicker(this) { picture -> setPhoto(picture) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,7 +60,8 @@ class EditProfileActivity : LeagueXActivity() {
         lifecycleScope.launch {
             val profile = g.profiles.observe(me).first()
             val contacts = g.profiles.observeContacts(me).first()
-            b.phone.setText(contacts?.phone.orEmpty())
+            loadedPhone = contacts?.phone.orEmpty()
+            b.phone.setText(loadedPhone)
             b.province.setText(profile?.province.orEmpty(), false)
             profile?.province?.let { b.city.setSimpleItems(Places.citiesIn(it).toTypedArray()) }
             b.city.setText(profile?.city.orEmpty(), false)
@@ -108,7 +112,9 @@ class EditProfileActivity : LeagueXActivity() {
         lifecycleScope.launch {
             val label = getString(R.string.edit_title)
             val saved = graph.profiles.updateMe(change, label, getString(R.string.photo_detail))
-            val phone = if (saved is Outcome.Ok) graph.profiles.saveMyPhone(b.phone.value, getString(R.string.edit_phone), getString(R.string.photo_detail)) else saved
+            // Only a changed number is saved, so a form that couldn't load the old one never blanks it.
+            val phoneChanged = loadedPhone != null && b.phone.value != loadedPhone
+            val phone = if (saved is Outcome.Ok && phoneChanged) graph.profiles.saveMyPhone(b.phone.value, getString(R.string.edit_phone), getString(R.string.photo_detail)) else saved
             b.save.busy(false)
             when {
                 phone is Outcome.Failed -> b.root.showMessage(phone.failure.message(this@EditProfileActivity), b.footer)

@@ -35,7 +35,6 @@
     <string name="news_announcements">Announcements</string>
     <string name="news_announcement">Announcement</string>
     <string name="news_byline">%1$s, organizer</string>
-    <string name="news_detail_body">All four matches are at F-9 Sports Arena on Sat 15 Nov. Please arrive 20 minutes before kick-off with your team sheet, and check your court below.</string>
 
     <string name="notes_title">Notifications</string>
     <string name="notes_mark_all_read">Mark all read</string>
@@ -70,4 +69,6 @@
     <string name="news_organizer">the organizer</string>
     <string name="post_need_title">Add a title</string>
     <string name="post_need_message">Add a message</string>
+    <string name="news_loading">Loading…</string>
+    <string name="news_missing">This announcement isn\u2019t available</string>
 </resources>

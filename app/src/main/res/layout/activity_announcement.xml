@@ -73,7 +73,6 @@
                 android:id="@+id/body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/news_detail_body"
                 android:textAppearance="@style/TextAppearance.LeagueX.Body.Large" />
 
             <androidx.recyclerview.widget.RecyclerView

@@ -1,7 +1,5 @@
 package com.leaguex.app.organizer
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.os.Bundle
 import androidx.core.view.isVisible
 import com.leaguex.app.Extras
@@ -11,7 +9,6 @@ import com.leaguex.app.data.rows.CompetitionRec
 import com.leaguex.app.data.rows.EntryRec
 import com.leaguex.app.data.rows.MatchRec
 import com.leaguex.app.databinding.ActivityDashboardBinding
-import com.leaguex.app.databinding.SheetEditMatchBinding
 import com.leaguex.app.graph
 import com.leaguex.app.kit.Dates
 import com.leaguex.app.kit.Teams
@@ -20,13 +17,9 @@ import com.leaguex.app.kit.crest
 import com.leaguex.app.kit.rows.ActionRow
 import com.leaguex.app.kit.rows.ActionRowAdapter
 import com.leaguex.app.kit.rows.showRows
-import com.leaguex.app.kit.showSheet
-import com.leaguex.app.kit.value
 import com.leaguex.app.matchday.LineupsActivity
 import com.leaguex.app.matchday.RecordMatchActivity
 import com.leaguex.app.screen
-import java.time.LocalDate
-import java.time.LocalTime
 import kotlinx.coroutines.flow.combine
 
 private data class DashboardData(val competition: CompetitionRec?, val matches: List<MatchRec>, val entries: List<EntryRec>)
@@ -55,7 +48,7 @@ class DashboardActivity : LeagueXActivity() {
         b.shortcutsHead.title.setText(R.string.dashboard_shortcuts)
         b.fixtures.bind(R.drawable.ic_calendar_month, R.string.dashboard_fixtures) { open(FixturesActivity::class.java) }
         b.post.bind(R.drawable.ic_campaign, R.string.dashboard_post) { open(PostAnnouncementActivity::class.java) }
-        b.editMatches.bind(R.drawable.ic_edit_calendar, R.string.dashboard_edit_matches) { next?.let(::editMatch) }
+        b.editMatches.bind(R.drawable.ic_edit_calendar, R.string.dashboard_edit_matches) { next?.let { showEditMatch(it) } }
         b.settings.bind(R.drawable.ic_settings, R.string.dashboard_settings) { open(LeagueSettingsActivity::class.java) }
 
         val g = graph
@@ -99,40 +92,6 @@ class DashboardActivity : LeagueXActivity() {
             )
         }
         b.requests.showRows(ActionRowAdapter(listOf(row), onAction = { open(TeamRequestsActivity::class.java) }, onClick = { open(TeamRequestsActivity::class.java) }))
-    }
-
-    /** 41 Edit match: a new date, time or court. Followers are told the match moved. */
-    private fun editMatch(match: MatchRec) {
-        val sheet = SheetEditMatchBinding.inflate(layoutInflater)
-        sheet.head.sheetTitle.setText(R.string.edit_match_title)
-        sheet.homeCrest.crest(match.homeTeamId)
-        sheet.awayCrest.crest(match.awayTeamId)
-        sheet.match.text = getString(R.string.dashboard_match, Teams.name(match.homeTeamId), Teams.name(match.awayTeamId))
-        sheet.notify.root.isVisible = false
-        val at = Dates.parse(match.kickoffAt)?.atZone(Dates.zone)
-        var date: LocalDate = at?.toLocalDate() ?: LocalDate.now(Dates.zone)
-        var time: LocalTime = at?.toLocalTime() ?: LocalTime.of(19, 0)
-        fun showWhen() {
-            val instant = date.atTime(time).atZone(Dates.zone).toInstant()
-            sheet.date.setText(Dates.day(instant))
-            sheet.time.setText(Dates.time(instant))
-        }
-        showWhen()
-        sheet.court.setText(match.venue.orEmpty(), false)
-        for (field in listOf(sheet.date, sheet.time)) {
-            field.isFocusable = false
-            field.isCursorVisible = false
-        }
-        sheet.date.setOnClickListener {
-            DatePickerDialog(this, { _, y, m, d -> date = LocalDate.of(y, m + 1, d); showWhen() }, date.year, date.monthValue - 1, date.dayOfMonth).show()
-        }
-        sheet.time.setOnClickListener {
-            TimePickerDialog(this, { _, h, min -> time = LocalTime.of(h, min); showWhen() }, time.hour, time.minute, false).show()
-        }
-        val dialog = showSheet(sheet.root)
-        sheet.save.setOnClickListener {
-            act(sheet.save, { graph.matches.reschedule(match.id, Dates.iso(date, time), sheet.court.value.ifEmpty { null }) }) { dialog.dismiss() }
-        }
     }
 
     companion object {

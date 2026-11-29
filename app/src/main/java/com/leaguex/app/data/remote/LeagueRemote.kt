@@ -80,6 +80,7 @@ interface LeagueRemote {
 
     suspend fun announcements(competitionId: String): List<AnnouncementRec>
     suspend fun postAnnouncement(row: JsonObject): AnnouncementRec
+    suspend fun announcement(id: String): AnnouncementRec?
     suspend fun notifications(): List<NotificationRec>
     suspend fun markRead(id: String, at: String)
     suspend fun markAllRead(at: String)
@@ -160,8 +161,15 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
         client().postgrest.rpc("respond_invite", buildJsonObject { put("p_team_id", teamId); put("p_accept", accept) })
     }
 
+    // Only the columns set here: an explicit null would override joined_at's default and be refused.
     override suspend fun invite(teamId: String, playerId: String) {
-        table("team_members").insert(MemberRec(teamId, playerId, status = MemberRec.STATUS_INVITED))
+        table("team_members").insert(
+            buildJsonObject {
+                put("team_id", teamId)
+                put("player_id", playerId)
+                put("status", MemberRec.STATUS_INVITED)
+            },
+        )
     }
 
     override suspend fun updateMember(teamId: String, playerId: String, number: Int?, position: String?) {
@@ -208,8 +216,15 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
         }
     }
 
+    // Only the columns set here, so requested_at and decided_at keep their defaults.
     override suspend fun addTeam(competitionId: String, teamId: String) {
-        table("competition_teams").insert(EntryRec(competitionId, teamId, status = EntryRec.STATUS_APPROVED))
+        table("competition_teams").insert(
+            buildJsonObject {
+                put("competition_id", competitionId)
+                put("team_id", teamId)
+                put("status", EntryRec.STATUS_APPROVED)
+            },
+        )
     }
 
     override suspend fun matches(competitionId: String): List<MatchRec> =
@@ -277,6 +292,9 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
 
     override suspend fun postAnnouncement(row: JsonObject): AnnouncementRec =
         table("announcements").insert(row) { select() }.decodeSingle()
+
+    override suspend fun announcement(id: String): AnnouncementRec? =
+        table("announcements").select { filter { eq("id", id) } }.decodeSingleOrNull()
 
     override suspend fun notifications(): List<NotificationRec> =
         table("notifications").select { order("created_at", Order.DESCENDING); limit(100) }.decodeList()

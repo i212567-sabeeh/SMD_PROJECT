@@ -290,8 +290,8 @@ class RecordMatchActivity : LeagueXActivity() {
             val scorer = playerIn(r, scorerTeam(), s.scorer) ?: return@setOnClickListener s.scorer.dropdown.setError(getString(R.string.record_need_player))
             val (minute, added) = parseMinute(s.minute.value.text.toString()) ?: (0 to 0)
             val note = when {
-                s.ownGoal.isChecked -> getString(R.string.record_own_goal)
-                s.penalty.isChecked -> getString(R.string.record_penalty)
+                s.ownGoal.isChecked -> EventRec.NOTE_OWN_GOAL
+                s.penalty.isChecked -> EventRec.NOTE_PENALTY
                 else -> null
             }
             val assist = if (s.ownGoal.isChecked) null else playerIn(r, team(), s.assist)

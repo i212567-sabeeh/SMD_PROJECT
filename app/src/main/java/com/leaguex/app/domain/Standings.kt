@@ -81,7 +81,8 @@ data class PlayerRecord(val apps: Int, val goals: Int, val assists: Int, val yel
 
 object Stats {
 
-    fun goals(events: List<EventRec>): List<StatLine> = count(events.filter { it.kind == EventRec.GOAL }.mapNotNull { it.playerId })
+    /** Goals per player; an own goal counts for the other team, not for whoever put it in. */
+    fun goals(events: List<EventRec>): List<StatLine> = count(events.filter { it.kind == EventRec.GOAL && !it.isOwnGoal }.mapNotNull { it.playerId })
 
     fun assists(events: List<EventRec>): List<StatLine> = count(events.filter { it.kind == EventRec.GOAL }.mapNotNull { it.assistId })
 
@@ -96,7 +97,7 @@ object Stats {
 
     fun playerRecord(playerId: String, events: List<EventRec>, lineups: List<LineupRec>): PlayerRecord = PlayerRecord(
         apps = lineups.filter { it.playerId == playerId }.map { it.matchId }.distinct().size,
-        goals = events.count { it.kind == EventRec.GOAL && it.playerId == playerId },
+        goals = events.count { it.kind == EventRec.GOAL && !it.isOwnGoal && it.playerId == playerId },
         assists = events.count { it.kind == EventRec.GOAL && it.assistId == playerId },
         yellow = events.count { it.kind == EventRec.YELLOW && it.playerId == playerId },
         red = events.count { it.kind == EventRec.RED && it.playerId == playerId },
