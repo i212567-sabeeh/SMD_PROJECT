@@ -37,6 +37,7 @@ object Backend {
 interface Remotes {
     val auth: AuthRemote
     val profiles: ProfileRemote
+    val league: LeagueRemote
 }
 
 /** The real [Remotes], all built on one Supabase client, made the first time one is used. */
@@ -46,4 +47,5 @@ class SupabaseRemotes(client: () -> SupabaseClient) : Remotes {
 
     override val auth: AuthRemote = SupabaseAuthRemote(shared)
     override val profiles: ProfileRemote = SupabaseProfileRemote(shared)
+    override val league: LeagueRemote = SupabaseLeagueRemote(shared)
 }

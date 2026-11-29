@@ -39,6 +39,7 @@ class FakeConnectivity(online: Boolean = true) : Connectivity {
 class FakeRemotes : Remotes {
     override val auth = FakeAuthRemote()
     override val profiles = FakeProfileRemote()
+    override val league = FakeLeagueRemote()
 }
 
 /** Accounts: records each call, signs in on success, and throws [failWith]'s Supabase error code when set. */

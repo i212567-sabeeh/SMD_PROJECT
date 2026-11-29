@@ -8,7 +8,11 @@ import com.leaguex.app.data.remote.Backend
 import com.leaguex.app.data.remote.Remotes
 import com.leaguex.app.data.remote.SupabaseRemotes
 import com.leaguex.app.data.repo.AuthRepository
+import com.leaguex.app.data.repo.CompetitionRepository
+import com.leaguex.app.data.repo.MatchRepository
+import com.leaguex.app.data.repo.PickedCompetition
 import com.leaguex.app.data.repo.ProfileRepository
+import com.leaguex.app.data.repo.TeamRepository
 
 /**
  * The app's shared pieces, made once: connectivity, the phone's database, the connections to the backend, and the
@@ -22,6 +26,10 @@ class AppGraph(
 ) {
     val auth: AuthRepository by lazy { AuthRepository(remotes.auth, db, connectivity) }
     val profiles: ProfileRepository by lazy { ProfileRepository(remotes.profiles, db, connectivity, auth) }
+    val picked: PickedCompetition by lazy { PickedCompetition(context) }
+    val competitions: CompetitionRepository by lazy { CompetitionRepository(remotes.league, db, connectivity, auth, picked) }
+    val teams: TeamRepository by lazy { TeamRepository(remotes.league, db, connectivity, auth) }
+    val matches: MatchRepository by lazy { MatchRepository(remotes.league, db, connectivity) }
 
     companion object {
         fun real(context: Context): AppGraph = AppGraph(
