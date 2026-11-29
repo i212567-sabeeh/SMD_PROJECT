@@ -44,14 +44,4 @@ class BackTest {
         assertEquals(emptyList<Any>(), drainStarted())
         assertTrue(match.isFinishing)
     }
-
-    @Test
-    fun backClosesTheFiltersSheetFirst() {
-        val search = open(SearchActivity::class, sheet = SearchActivity.SHEET_FILTERS)
-        val filters = sheet() as ComponentDialog
-        filters.onBackPressedDispatcher.onBackPressed()
-        TestViews.idle()
-        assertNull("the sheet closes", sheet())
-        assertFalse("Search stays", search.isFinishing)
-    }
 }

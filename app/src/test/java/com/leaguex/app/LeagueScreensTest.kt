@@ -64,4 +64,19 @@ class LeagueScreensTest {
         assertTrue(shown, shown.contains(app.getString(R.string.register_sent_title_plain)))
         assertTrue(shown, shown.contains("Islamabad Futsal League"))
     }
+
+    /** Search finds a team by part of its name as you type (offline, from the phone), and says so when nothing matches. */
+    @Test
+    fun searchFindsAndSaysWhenNothingMatches() {
+        (app.graph.connectivity as FakeConnectivity).state.value = false
+        MatchDay.seed(app)
+        val screen = open(com.leaguex.app.news.SearchActivity::class)
+        val box = screen.findViewById<EditText>(R.id.query)
+        box.setText("margalla")
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
+        assertTrue("the team is found", TestViews.waitFor { TestViews.textOf(screen.window.decorView).contains("Margalla Strikers") })
+        box.setText("zzzz")
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
+        assertTrue("nothing matches", TestViews.waitFor { screen.findViewById<android.view.View>(R.id.emptyArea).isVisible })
+    }
 }

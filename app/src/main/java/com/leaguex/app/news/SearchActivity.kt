@@ -1,16 +1,19 @@
 package com.leaguex.app.news
 
 import android.os.Bundle
+import android.view.View
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.ConcatAdapter
-import com.google.android.material.chip.Chip
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputLayout
+import com.leaguex.app.Extras
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
-import com.leaguex.app.data.SampleData
+import com.leaguex.app.data.repo.SearchResults
 import com.leaguex.app.databinding.ActivitySearchBinding
-import com.leaguex.app.databinding.SheetFiltersBinding
+import com.leaguex.app.graph
+import com.leaguex.app.kit.Teams
 import com.leaguex.app.kit.bind
 import com.leaguex.app.kit.rows.ActionRow
 import com.leaguex.app.kit.rows.ActionRowAdapter
@@ -19,16 +22,25 @@ import com.leaguex.app.kit.rows.PlayerRowAdapter
 import com.leaguex.app.kit.rows.TeamRow
 import com.leaguex.app.kit.rows.TeamRowAdapter
 import com.leaguex.app.kit.rows.showRows
-import com.leaguex.app.kit.showSheet
 import com.leaguex.app.league.LeagueActivity
+import com.leaguex.app.screen
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.mapLatest
 
-/** 10 Search's versions: the Figma's search for forwards, and 57 Empty / No search results for a misspelling. */
-enum class SearchVersion { DEFAULT, NO_RESULTS }
-
-/** 10 Search: leagues, teams and players, narrowed by tab and filters. The filters open 11 Filters as a sheet. */
+/**
+ * 10 Search: leagues, teams and players by name, as you type (after a 300 ms pause), with a tab for each kind.
+ * Offline it searches what's saved on the phone. 57 Empty / No search results shows when nothing matches.
+ */
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class SearchActivity : LeagueXActivity() {
 
     private lateinit var b: ActivitySearchBinding
+    private val query = MutableStateFlow("")
+    private var results = SearchResults()
+    private var searched = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,98 +48,76 @@ class SearchActivity : LeagueXActivity() {
         setContentView(b.root)
         fitSystemBars(top = b.root, bottom = b.content)
         backOn(b.back)
-        b.tabs.getTabAt(PLAYERS)?.select()
         // The Figma always shows the clear button; Material's own clear-text icon only shows while the box has focus.
         b.searchBox.endIconMode = TextInputLayout.END_ICON_CUSTOM
         b.searchBox.setEndIconDrawable(R.drawable.ic_close)
         b.searchBox.endIconContentDescription = getString(R.string.kit_cd_close)
         b.searchBox.setEndIconOnClickListener { b.query.text = null }
-        b.city.text = SampleData.ME.city
-        b.empty.bind(
-            R.drawable.ic_search_off, getString(R.string.search_no_results, MISSPELLED),
-            getString(R.string.search_no_results_body), getString(R.string.search_clear_filters),
-        )
-        b.empty.button.setOnClickListener {
-            go(SearchActivity::class)
-            finish()
-        }
+        // Filters are left for later: the search is by name.
+        (b.city.parent as View).isVisible = false
 
-        if (versionOr(SearchVersion.DEFAULT) == SearchVersion.NO_RESULTS) {
-            b.query.setText(MISSPELLED)
-            b.results.isVisible = false
-            b.emptyArea.isVisible = true
-            return
-        }
-
-        b.query.setText(getString(R.string.position_forward))
-        b.moreFilters.setOnClickListener { filters() }
-        b.city.setOnClickListener { filters() }
-        b.city.setOnCloseIconClickListener { filters() }
         b.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) = results(tab.position)
+            override fun onTabSelected(tab: TabLayout.Tab) = show()
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
-        results(PLAYERS)
-        if (sheetToOpen == SHEET_FILTERS) filters()
+        b.query.doAfterTextChanged { query.value = it?.toString().orEmpty() }
+        b.query.requestFocus()
+
+        val g = graph
+        query.debounce(DEBOUNCE_MS).mapLatest { q -> q to g.search.search(q) }.show { (q, found) ->
+            searched = q.trim()
+            results = found
+            // Teams found online may not be saved yet; rows draw crests from the directory.
+            Teams.current = Teams.current + found.teams.associateBy { it.id }
+            show()
+        }
     }
 
-    /** The results for [tab]: All, Leagues, Teams or Players. */
-    private fun results(tab: Int) {
-        val forwards = listOf("Zain Abbas" to "MAR", "Nabeel Haider" to "RAW", "Muhammad Abdullah Qureshi" to "MAR")
-        val players = PlayerRowAdapter(
-            forwards.map { (name, team) -> PlayerRow(name, getString(R.string.search_player_meta, getString(R.string.position_forward), SampleData.teamName(team))) },
-        ) { go(PlayerActivity::class) }
-        val teams = TeamRowAdapter(listOf("MAR", "RAW").map { TeamRow(it, getString(R.string.teams_meta_short, SampleData.TEAMS.getValue(it).captain)) }) {
-            go(TeamActivity::class)
+    /** The results for the picked tab: All, Leagues, Teams or Players; No results when there's nothing at all. */
+    private fun show() {
+        val nothing = searched.isNotEmpty() && results.isEmpty
+        b.emptyArea.isVisible = nothing
+        b.results.isVisible = !nothing
+        if (nothing) {
+            b.empty.bind(R.drawable.ic_search_off, getString(R.string.search_nothing, searched), getString(R.string.search_nothing_body), getString(R.string.search_clear))
+            b.empty.button.setOnClickListener { b.query.text = null }
+            return
         }
-        val (name, about) = SampleData.SUGGESTIONS.first()
-        val leagues = ActionRowAdapter(listOf(ActionRow(R.drawable.ic_emoji_events, name, about))) { go(LeagueActivity::class) }
-        when (tab) {
-            ALL -> {
-                b.count.text = getString(R.string.search_results_count, 6)
-                b.list.showRows(ConcatAdapter(leagues, teams, players))
-            }
+        b.count.isVisible = searched.isNotEmpty()
+        val leagues = ActionRowAdapter(results.leagues.map { ActionRow(R.drawable.ic_emoji_events, it.name, listOfNotNull(it.city, it.season).joinToString(", ").ifEmpty { getString(R.string.search_league) }) }) { row ->
+            results.leagues.firstOrNull { it.name == row.title }?.let { startActivity(screen(LeagueActivity::class).putExtra(Extras.ID, it.id)) }
+        }
+        val teamRows = results.teams.map { TeamRow(it.id) }
+        val teams = TeamRowAdapter(teamRows) { row -> startActivity(screen(TeamActivity::class).putExtra(Extras.ID, row.code)) }
+        val playerRows = results.players.map { p -> PlayerRow(p.fullName, listOfNotNull(p.positions.firstOrNull(), p.city).joinToString(", ").ifEmpty { null }) }
+        val players = PlayerRowAdapter(playerRows) { row ->
+            results.players.getOrNull(playerRows.indexOf(row))?.let { startActivity(screen(PlayerActivity::class).putExtra(Extras.ID, it.id)) }
+        }
+        when (b.tabs.selectedTabPosition) {
             LEAGUES -> {
-                b.count.text = getString(R.string.search_leagues_count, 1)
+                b.count.text = resources.getQuantityString(R.plurals.search_leagues, results.leagues.size, results.leagues.size)
                 b.list.showRows(leagues)
             }
             TEAMS -> {
-                b.count.text = getString(R.string.search_teams_count, 2)
+                b.count.text = resources.getQuantityString(R.plurals.search_teams, results.teams.size, results.teams.size)
                 b.list.showRows(teams)
             }
-            else -> {
-                b.count.text = getString(R.string.search_players_count, forwards.size)
+            PLAYERS -> {
+                b.count.text = resources.getQuantityString(R.plurals.search_players, results.players.size, results.players.size)
                 b.list.showRows(players)
             }
-        }
-    }
-
-    /** 11 Filters: where, which positions and which kinds of competition. */
-    private fun filters() {
-        val sheet = SheetFiltersBinding.inflate(layoutInflater)
-        sheet.head.sheetTitle.setText(R.string.filters_title)
-        sheet.province.setText(SampleData.ME.province, false)
-        sheet.city.setText(SampleData.ME.city, false)
-        val dialog = showSheet(sheet.root)
-        sheet.clear.setOnClickListener {
-            listOf(sheet.positions, sheet.kinds).forEach { group ->
-                for (i in 0 until group.childCount) (group.getChildAt(i) as? Chip)?.isChecked = false
+            else -> {
+                b.count.text = resources.getQuantityString(R.plurals.search_results, results.size, results.size)
+                b.list.showRows(ConcatAdapter(leagues, teams, players))
             }
         }
-        sheet.show.setOnClickListener { dialog.dismiss() }
     }
 
-    companion object {
-        /** Extras.SHEET value that opens 11 Filters over Search. */
-        const val SHEET_FILTERS = "filters"
-
-        private const val ALL = 0
-        private const val LEAGUES = 1
-        private const val TEAMS = 2
-        private const val PLAYERS = 3
-
-        /** 57 Empty / No search results' query. */
-        private const val MISSPELLED = "Forwad"
+    private companion object {
+        const val DEBOUNCE_MS = 300L
+        const val LEAGUES = 1
+        const val TEAMS = 2
+        const val PLAYERS = 3
     }
 }
