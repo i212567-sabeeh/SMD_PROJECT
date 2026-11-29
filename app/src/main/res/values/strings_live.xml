@@ -107,6 +107,15 @@
     </plurals>
     <string name="team_share_text">Follow %1$s on LeagueX: results, squad and fixtures.</string>
 
+    <!-- Fixtures and the Match page with real data. -->
+    <string name="fixtures_first_kickoff">First kick-off %1$s</string>
+    <string name="fixtures_already">The fixtures are made</string>
+    <string name="fixtures_need_teams">Approve at least two teams first</string>
+    <string name="match_share_text">%1$s vs %2$s in %3$s, on LeagueX.</string>
+    <string name="match_time_tbc">To be confirmed</string>
+    <string name="match_venue_tbc">Venue to be confirmed</string>
+    <string name="match_no_events">No goals or cards yet</string>
+
     <!-- Your part in a competition (09 Switch league). -->
     <string name="role_organizer">You organize</string>
     <string name="role_captain">You captain a team</string>
