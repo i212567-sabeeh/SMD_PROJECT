@@ -1,8 +1,12 @@
 -- LeagueX: wrong join and invite codes are counted per account. After 10 wrong codes in 15 minutes the account has
--- to wait (HTTP 429), so nobody can find a code by trying many. Every caller is signed in with a confirmed email,
--- so the count can't be dodged by staying anonymous. A wrong code now answers "no such code" (null, or no rows)
--- instead of raising an error: an error would undo the count along with everything else. Run it after
--- 20261130020000_codes.sql.
+-- to wait (HTTP 429), so nobody can find a code by trying many. Only signed-in, confirmed, non-anonymous accounts
+-- may try codes, calls go one at a time per account, and read-only (GET) calls are refused, so the count can't be
+-- dodged. A wrong code now answers "no such code" (null, or no rows) instead of raising an error: an error would
+-- undo the count along with everything else. Safe to run again. Run it after 20261130020000_codes.sql.
+--
+-- Not limited across accounts on purpose: an invite code has about 50 bits, so even a thousand confirmed accounts
+-- at 10 tries each per 15 minutes would take thousands of years to find one, while a global limit would let anyone
+-- lock everyone out.
 
 create table if not exists private.code_tries (
   user_id uuid not null,
@@ -15,6 +19,19 @@ revoke all on table private.code_tries from public, anon, authenticated;
 create or replace function private.check_code_tries() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- Only a real, confirmed account may try codes: not a signed-out caller, and not an anonymous sign-in.
+  if auth.uid() is null
+     or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false)
+     or not exists (select 1 from auth.users where id = auth.uid() and email_confirmed_at is not null) then
+    raise exception 'Sign in with a confirmed account to use codes' using errcode = '42501';
+  end if;
+  -- PostgREST runs GET requests read-only, where a wrong code couldn't be counted, so codes need a POST.
+  if current_setting('transaction_read_only') = 'on' then
+    raise exception 'Codes are checked with POST' using errcode = '25006';
+  end if;
+  -- One code check at a time per account (held to the end of the call), so parallel calls can't all slip under
+  -- the limit before any of their wrong codes is counted.
+  perform pg_advisory_xact_lock(hashtext('leaguex-code-tries:' || auth.uid()::text));
   if (select count(*) from private.code_tries
       where user_id = auth.uid() and tried_at > now() - interval '15 minutes') >= 10 then
     raise exception 'Too many wrong codes. Wait a few minutes, then try again.' using errcode = 'PT429';
