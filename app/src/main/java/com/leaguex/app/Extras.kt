@@ -16,6 +16,12 @@ object Extras {
     /** True when the screen opens with its menu showing. */
     const val MENU = "menu"
 
+    /** The email address an account screen is about (Confirm email, Reset password, Forgot password). */
+    const val EMAIL = "email"
+
+    /** True when Confirm email was opened from Log in, so a confirmed account goes to Home, not Get started. */
+    const val FROM_LOG_IN = "from_log_in"
+
     /**
      * The one-time token of a flow's hand-over: the flow's first screen is brought back with it, which closes every
      * step above it, and then it opens the screen that LeagueXActivity.endFlow() kept for the token, and closes too.

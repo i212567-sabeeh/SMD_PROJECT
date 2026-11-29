@@ -117,6 +117,8 @@ class BackStackTest {
     @Test
     fun loggingInClosesTheSignInScreens() {
         val logIn = open(LogInActivity::class)
+        logIn.findViewById<android.widget.EditText>(R.id.email).setText("usman@example.com")
+        logIn.findViewById<android.widget.EditText>(R.id.password).setText("matchday05")
         logIn.tap("Log in")
         endsFlowAt(logIn, WelcomeActivity::class, then = HomeActivity::class)
     }

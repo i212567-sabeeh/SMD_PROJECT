@@ -10,6 +10,9 @@ import com.leaguex.app.kit.bind
 import com.leaguex.app.players.EditProfileActivity
 import com.leaguex.app.screen
 import com.leaguex.app.start.WelcomeActivity
+import com.leaguex.app.graph
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 /**
  * 55 Settings: the account, notifications, offline storage and help, then Log out, which goes back to Welcome with
@@ -35,7 +38,10 @@ class SettingsActivity : LeagueXActivity() {
         // Help has no page in the Figma, so its row only shows where help will be.
         b.help.bind(R.drawable.ic_help, R.string.settings_help, "")
         b.logOut.bind(R.drawable.ic_logout, R.string.settings_log_out, "", danger = true) {
-            startActivity(screen(WelcomeActivity::class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            lifecycleScope.launch {
+                graph.auth.logOut()
+                startActivity(screen(WelcomeActivity::class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }
         }
     }
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A busy button keeps its own text here while it shows "Please wait…" (kit/Forms.kt). -->
+    <item name="busyText" type="id" />
+</resources>

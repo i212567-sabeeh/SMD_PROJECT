@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why an account action didn't work (data/repo/AuthRepository.kt AuthFailure). -->
+    <string name="auth_wrong_details">That email and password don\'t match an account.</string>
+    <string name="auth_email_taken">There\'s already an account with that email. Log in instead.</string>
+    <string name="auth_weak_password">Choose a stronger password: at least 8 characters, not easy to guess.</string>
+    <string name="auth_not_confirmed">Confirm your email first. We\'ve sent you a new code.</string>
+    <string name="auth_bad_code">That code is wrong or has expired. Check it, or send a new one.</string>
+    <string name="auth_too_many">Too many tries. Wait a minute and try again.</string>
+
+    <!-- Field checks before anything is sent. -->
+    <string name="auth_need_name">Enter your name.</string>
+    <string name="auth_need_email">Enter an email address, like name@example.com.</string>
+    <string name="auth_need_password">Use at least 8 characters.</string>
+    <string name="auth_need_code">Enter the code from the email.</string>
+
+    <!-- Confirm email (new screen after Sign up). -->
+    <string name="email_confirm_title">Check your email</string>
+    <string name="email_confirm_body">We sent a code to %1$s. Enter it to finish creating your account.</string>
+    <string name="email_confirm_code">Code</string>
+    <string name="email_confirm_code_hint">123456</string>
+    <string name="email_confirm_button">Confirm email</string>
+    <string name="email_confirm_send_new">Send a new code</string>
+    <string name="email_confirm_send_new_in">Send a new code in %1$d s</string>
+    <string name="email_confirm_sent">We sent a new code.</string>
+
+    <!-- Reset password (new screen after Forgot password). -->
+    <string name="new_password_title">Choose a new password</string>
+    <string name="new_password_body">Enter the code we sent to %1$s, then your new password.</string>
+    <string name="new_password_new_password">New password</string>
+    <string name="new_password_button">Save new password</string>
+    <string name="new_password_done">Your password is changed.</string>
+
+    <!-- Busy buttons. -->
+    <string name="auth_working">Please wait…</string>
+</resources>
