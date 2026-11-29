@@ -11,7 +11,7 @@ import com.leaguex.app.data.EventType
 import com.leaguex.app.data.MatchEvent
 import com.leaguex.app.data.MatchRow
 import com.leaguex.app.data.MatchState
-import com.leaguex.app.data.SampleData
+import com.leaguex.app.kit.Teams
 import com.leaguex.app.data.Side
 import com.leaguex.app.databinding.ItemEventBinding
 import com.leaguex.app.databinding.ItemEventPeriodBinding
@@ -66,12 +66,12 @@ class MatchRowAdapter(
         val homeWon = m.state == MatchState.RESULT && (m.homeScore ?: 0) > (m.awayScore ?: 0)
         val awayWon = m.state == MatchState.RESULT && (m.awayScore ?: 0) > (m.homeScore ?: 0)
         b.homeCrest.crest(m.home)
-        b.homeName.text = SampleData.teamName(m.home)
+        b.homeName.text = Teams.name(m.home)
         TextViewCompat.setTextAppearance(b.homeName, if (homeWon) R.style.TextAppearance_LeagueX_Label_Large else R.style.TextAppearance_LeagueX_Body_Medium)
         b.homeGoals.isVisible = goals
         b.homeGoals.text = m.homeScore?.toString()
         b.awayCrest.crest(m.away)
-        b.awayName.text = SampleData.teamName(m.away)
+        b.awayName.text = Teams.name(m.away)
         TextViewCompat.setTextAppearance(b.awayName, if (awayWon) R.style.TextAppearance_LeagueX_Label_Large else R.style.TextAppearance_LeagueX_Body_Medium)
         b.awayGoals.isVisible = goals
         b.awayGoals.text = m.awayScore?.toString()

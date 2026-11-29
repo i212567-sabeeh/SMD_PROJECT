@@ -13,12 +13,20 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.leaguex.app.data.Session
+import com.leaguex.app.data.Failure
+import com.leaguex.app.data.Outcome
+import com.leaguex.app.data.message
+import com.leaguex.app.kit.busy
+import com.leaguex.app.kit.showMessage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import com.leaguex.app.home.HomeActivity
 import com.leaguex.app.league.MatchesActivity
 import com.leaguex.app.league.StandingsActivity
-import com.leaguex.app.league.StandingsVersion
 import com.leaguex.app.news.TeamsActivity
 import com.leaguex.app.players.ProfileActivity
 import java.util.UUID
@@ -47,12 +55,8 @@ private val Tab.screen: KClass<out Activity>
         Tab.PROFILE -> ProfileActivity::class
     }
 
-/** The version a tab opens in: Standings shows the competition picked on Home, the league's table or the cup's bracket. */
-private val Tab.version: Enum<*>?
-    get() = when (this) {
-        Tab.STANDINGS -> if (Session.cupPicked) StandingsVersion.BRACKET else StandingsVersion.TABLE
-        else -> null
-    }
+/** Tabs open on the competition picked on Home; each tab works out what to show from it. */
+private val Tab.version: Enum<*>? get() = null
 
 /**
  * Every screen activity extends this. It draws edge to edge with transparent system bars, and gives
@@ -187,5 +191,39 @@ abstract class LeagueXActivity : AppCompatActivity() {
     /** Opens [target], optionally in a version or with a sheet showing. */
     protected fun go(target: KClass<out Activity>, version: Enum<*>? = null, sheet: String? = null) {
         startActivity(screen(target, version, sheet))
+    }
+
+    /** Shows this flow's values while the screen is visible: the phone's copy first, then each change to it. */
+    protected fun <T> Flow<T>.show(action: suspend (T) -> Unit) {
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { collect { action(it) } } }
+    }
+
+    /**
+     * Refreshes the phone's copy from the backend in the background. Being offline is normal (screens show what's
+     * saved, and the banner says so); any other failure is told at the bottom of the screen.
+     */
+    protected fun refresh(vararg calls: suspend () -> Outcome<*>) {
+        lifecycleScope.launch {
+            for (call in calls) {
+                val outcome = call()
+                if (outcome is Outcome.Failed && outcome.failure != Failure.OFFLINE && outcome.failure != Failure.NOT_FOUND) {
+                    findViewById<View>(android.R.id.content).showMessage(outcome.failure.message(this@LeagueXActivity))
+                    return@launch
+                }
+            }
+        }
+    }
+
+    /** Runs a backend action, then [onOk] with its value, or tells why it failed. */
+    protected fun <T> act(button: com.google.android.material.button.MaterialButton? = null, action: suspend () -> Outcome<T>, onOk: (T) -> Unit) {
+        button?.busy(true)
+        lifecycleScope.launch {
+            val outcome = action()
+            button?.busy(false)
+            when (outcome) {
+                is Outcome.Ok -> onOk(outcome.value)
+                is Outcome.Failed -> findViewById<View>(android.R.id.content).showMessage(outcome.failure.message(this@LeagueXActivity))
+            }
+        }
     }
 }

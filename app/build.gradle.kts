@@ -47,6 +47,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        // java.time on Android 7 (API 24-25), for match dates and times.
+        isCoreLibraryDesugaringEnabled = true
     }
     // Robolectric needs the merged resources and manifest to inflate layouts in unit tests.
     // Its native runtime calls System.load, which JDK 25 warns about unless native access is enabled.
@@ -93,6 +95,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

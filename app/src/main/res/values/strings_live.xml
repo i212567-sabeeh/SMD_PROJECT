@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home with real data (home/HomeActivity.kt). -->
+    <string name="home_there">there</string>
+    <string name="home_newest">New leagues and tournaments</string>
+    <string name="home_today_to_record">Today: your match to record</string>
+    <string name="home_next_to_record_plain">Your next match to record</string>
+    <string name="home_your_next_match">Your next match</string>
+    <string name="home_make_fixtures">Make the fixtures</string>
+    <string name="home_start">Start</string>
+    <string name="home_reminder_set">You\'ll get a reminder before kick-off.</string>
+    <plurals name="home_requests">
+        <item quantity="one">%d team request</item>
+        <item quantity="other">%d team requests</item>
+    </plurals>
+    <plurals name="home_teams_in">
+        <item quantity="one">%d team approved</item>
+        <item quantity="other">%d teams approved</item>
+    </plurals>
+
+    <!-- League page, tabs and Teams with real data. -->
+    <string name="league_organizer">the organizer</string>
+    <string name="league_share_text">Follow %1$s on LeagueX: fixtures, live scores and the table.</string>
+    <string name="tab_find_league">Find a league to follow</string>
+    <string name="teams_empty_title">No teams yet</string>
+    <string name="teams_empty_follow">Follow a league or tournament to see its teams here.</string>
+    <string name="teams_empty_body">Teams show here once the organizer approves them.</string>
+    <string name="teams_captain_unknown">Captain to be named</string>
+
+    <!-- Standings with real data. -->
+    <string name="standings_empty_title">No table yet</string>
+    <string name="standings_empty_body">The table starts once the organizer approves teams.</string>
+    <string name="standings_playoffs_after">The top %1$d go into the playoffs after the last matchday.</string>
+    <string name="standings_no_playoffs">This league has no playoffs. The top of the table wins.</string>
+    <string name="standings_no_stats_title">No stats yet</string>
+    <string name="standings_no_stats_body">Goals, assists and cards show here once matches are recorded.</string>
+
+    <!-- Create steps and Published with real data. -->
+    <string name="create_need_name">Give it a name.</string>
+    <string name="create_points_order">A win must be worth more than a draw, and a draw at least as much as a loss.</string>
+    <string name="rules_halves">2 halves of %1$d minutes</string>
+    <string name="rules_line_home_away">Home and away</string>
+    <string name="rules_line_once">Each team plays every other once</string>
+    <string name="rules_line_points">Win %1$d, draw %2$d, loss %3$d</string>
+    <string name="rules_line_playoffs">Top %1$d go into the playoffs</string>
+    <string name="rules_line_no_playoffs">No playoffs</string>
+    <string name="review_save">Save changes</string>
+    <string name="published_copied">Join code copied.</string>
+    <string name="published_share_text">Enter your team in %1$s on LeagueX with the join code %2$s.</string>
+
+    <!-- Dashboard, Team requests and League settings with real data. -->
+    <string name="dashboard_no_matches">No matches yet</string>
+    <string name="dashboard_make_fixtures">Make the fixtures to start the season.</string>
+    <string name="dashboard_need_teams">Approve at least two teams, then make the fixtures.</string>
+    <string name="dashboard_match">%1$s vs %2$s</string>
+    <string name="dashboard_no_requests">No team requests</string>
+    <string name="dashboard_share_code">Share the join code with captains</string>
+    <string name="requests_about_plain">Teams asking to join %1$s</string>
+    <string name="requests_none">No requests waiting</string>
+    <string name="requests_none_body">Captains enter with the join code below. Their requests show here.</string>
+    <string name="requests_find_hint">Team name</string>
+    <string name="requests_find">Find</string>
+    <string name="requests_none_found">No team has that name.</string>
+    <string name="requests_added">%1$s is in.</string>
+    <string name="settings_no_banner">No banner</string>
+    <string name="settings_banner_set">Banner added</string>
+    <string name="settings_end_title">End the season?</string>
+    <string name="settings_end_body">The league closes: no more teams can join, and the final table stays as it is.</string>
+    <string name="settings_end_confirm">End season</string>
+
+    <!-- Teams, squads and invites with real data. -->
+    <string name="register_pick_team">Which team?</string>
+    <string name="register_need_team">Pick or create the team to enter.</string>
+    <string name="register_need_code">Enter the join code from the organizer.</string>
+    <string name="register_bad_code">No open league or tournament has that join code. Check it with the organizer.</string>
+    <string name="register_sent_title_plain">Request sent to the organizer</string>
+    <string name="edit_team_new">New team</string>
+    <string name="edit_team_need_name">Use 2 to 40 characters.</string>
+    <string name="edit_team_need_code">Use 2 to 4 letters or digits, like MAR.</string>
+    <string name="edit_team_cd_colour">Team colour %1$d</string>
+    <string name="squad_no_position">No position yet</string>
+    <string name="squad_no_phone">%1$s hasn\'t added a phone number.</string>
+    <string name="squad_number_for">Shirt number for %1$s</string>
+    <string name="squad_position_for">Position for %1$s</string>
+    <string name="squad_save">Save</string>
+    <string name="squad_remove_title">Remove %1$s?</string>
+    <string name="squad_remove_body">They leave the squad. They can join again with the invite code.</string>
+    <string name="squad_remove_confirm">Remove</string>
+    <string-array name="positions">
+        <item>@string/position_goalkeeper</item>
+        <item>@string/position_defender</item>
+        <item>@string/position_midfielder</item>
+        <item>@string/position_winger</item>
+        <item>@string/position_forward</item>
+    </string-array>
+    <string name="add_anywhere">your area</string>
+    <string name="add_invited">Invite sent to %1$s.</string>
+    <string name="add_copied">Invite code copied.</string>
+    <string name="add_share_text">Join %1$s on LeagueX with the invite code %2$s.</string>
+    <string name="join_need_code">Enter the invite code from your captain.</string>
+    <string name="join_bad_code">No team has that invite code. Check it with your captain.</string>
+    <string name="invite_joined">You\'re in the squad.</string>
+    <string name="invite_a_captain">A captain</string>
+    <plurals name="invite_members">
+        <item quantity="one">%d player in the squad so far.</item>
+        <item quantity="other">%d players in the squad so far.</item>
+    </plurals>
+    <string name="team_share_text">Follow %1$s on LeagueX: results, squad and fixtures.</string>
+
+    <!-- Your part in a competition (09 Switch league). -->
+    <string name="role_organizer">You organize</string>
+    <string name="role_captain">You captain a team</string>
+    <string name="role_player">You play</string>
+    <string name="role_follower">Following</string>
+</resources>

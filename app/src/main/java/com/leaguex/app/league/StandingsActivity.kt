@@ -1,38 +1,66 @@
 package com.leaguex.app.league
 
 import android.os.Bundle
-import android.view.View
 import androidx.core.view.isVisible
 import com.google.android.material.tabs.TabLayout
+import com.leaguex.app.Extras
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
 import com.leaguex.app.Tab
-import com.leaguex.app.data.SampleData
+import com.leaguex.app.data.Outcome
+import com.leaguex.app.data.repo.MyCompetition
+import com.leaguex.app.data.rows.EventRec
+import com.leaguex.app.data.rows.MatchRec
+import com.leaguex.app.data.rows.MemberRec
+import com.leaguex.app.data.rows.ProfileRec
+import com.leaguex.app.data.rows.TeamRec
 import com.leaguex.app.databinding.ActivityStandingsBinding
-import com.leaguex.app.home.showSwitchLeague
-import com.leaguex.app.kit.StatusKind
-import com.leaguex.app.kit.Tie
+import com.leaguex.app.domain.PointsRules
+import com.leaguex.app.domain.Standings
+import com.leaguex.app.domain.Stats
+import com.leaguex.app.graph
+import com.leaguex.app.home.bindLeagueRow
+import com.leaguex.app.kit.Teams
 import com.leaguex.app.kit.bind
-import com.leaguex.app.kit.keepTogether
+import com.leaguex.app.kit.row
 import com.leaguex.app.kit.rows.PlayerRow
 import com.leaguex.app.kit.rows.PlayerRowAdapter
 import com.leaguex.app.kit.rows.TableAdapter
 import com.leaguex.app.kit.rows.Trail
 import com.leaguex.app.kit.rows.showRows
-import com.leaguex.app.kit.status
+import com.leaguex.app.news.PlayerActivity
 import com.leaguex.app.news.SearchActivity
 import com.leaguex.app.news.TeamActivity
+import com.leaguex.app.screen
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 
-/** The Standings frames: 15 Table and 17 Stats (the league), 16 Bracket (the cup). */
+/** Which tab Standings opens on. */
 enum class StandingsVersion { TABLE, BRACKET, STATS }
 
-/** 15–17 Standings. A league has Table, Playoffs and Stats tabs; a knockout has Bracket and Stats. */
+private data class StandingsData(
+    val mine: List<MyCompetition>,
+    val picked: MyCompetition?,
+    val teams: List<TeamRec>,
+    val matches: List<MatchRec>,
+    val events: List<EventRec>,
+    val members: List<MemberRec>,
+    val people: List<ProfileRec>,
+    val myTeams: Set<String>,
+    val online: Boolean,
+)
+
+/** 15–17 Standings for the picked competition: the table worked out from results, playoffs, and player stats. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class StandingsActivity : LeagueXActivity() {
 
     override val tab: Tab get() = Tab.STANDINGS
 
     private lateinit var b: ActivityStandingsBinding
-    private var cup = false
+    private var data: StandingsData? = null
+    private var shownTab = R.string.standings_table
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,79 +71,119 @@ class StandingsActivity : LeagueXActivity() {
         bottomNav(b.bottomNav.root)
         b.top.title.setText(R.string.standings_title)
         b.top.action.setOnClickListener { go(SearchActivity::class) }
-        b.league.status.status(StatusKind.SYNCED_ON_BLUE, getString(R.string.home_synced))
-
-        val version = versionOr(StandingsVersion.TABLE)
-        cup = version == StandingsVersion.BRACKET
-        b.league.leagueName.text = if (cup) SampleData.CUP.name else SampleData.LEAGUE.name
-        // 09 Switch league: Standings shows the picked competition, the league's table or the cup's bracket.
-        val switch = View.OnClickListener {
-            showSwitchLeague { picked ->
-                go(StandingsActivity::class, if (picked == SampleData.CUP) StandingsVersion.BRACKET else StandingsVersion.TABLE)
-                finish()
-            }
-        }
-        b.league.leagueName.setOnClickListener(switch)
-        b.league.switchArrow.setOnClickListener(switch)
-        val tabs = if (cup) {
-            listOf(R.string.standings_bracket, R.string.standings_stats)
-        } else {
-            listOf(R.string.standings_table, R.string.standings_playoffs, R.string.standings_stats)
-        }
-        tabs.forEach { b.tabs.addTab(b.tabs.newTab().setText(it).setTag(it), false) }
-        b.tabs.getTabAt(if (version == StandingsVersion.STATS) 2 else 0)?.select()
-        b.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) = show(tab.tag as Int)
-            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
-            override fun onTabReselected(tab: TabLayout.Tab) = Unit
-        })
-        show(b.tabs.getTabAt(b.tabs.selectedTabPosition)?.tag as Int)
-    }
-
-    private fun show(tab: Int) {
-        listOf(b.tableArea, b.playoffs.root, b.bracketArea, b.statsArea).forEach { it.isVisible = false }
-        when (tab) {
-            R.string.standings_table -> {
-                b.tableArea.isVisible = true
-                b.table.showRows(TableAdapter(SampleData.TABLE, highlight = "MAR", playoffAfter = 4, onClick = { go(TeamActivity::class) }))
-            }
-            R.string.standings_playoffs -> {
-                b.playoffs.root.isVisible = true
-                b.playoffs.bind(R.drawable.ic_emoji_events, getString(R.string.standings_playoffs_title), getString(R.string.standings_playoffs_body))
-            }
-            R.string.standings_bracket -> bracket()
-            else -> stats()
-        }
-    }
-
-    private fun bracket() {
-        b.bracketArea.isVisible = true
-        val firstRound = keepTogether("Sat 1 Nov")
-        b.qf1.bind(Tie("CAP", "KOH", 4, 1, note = firstRound), narrow = true)
-        b.qf2.bind(Tie("MAR", "PIN", 3, 0, note = firstRound), narrow = true)
-        b.qf3.bind(Tie("SAD", "POT", 2, 1, note = firstRound), narrow = true)
-        b.qf4.bind(Tie("RAW", "KHY", 2, 2, note = getString(R.string.standings_pens, "RAW", 5, 4), winner = "RAW"), narrow = true)
-        b.sf1.bind(Tie("MAR", "CAP", 2, 2, note = getString(R.string.standings_pens, "MAR", 4, 3), winner = "MAR"), narrow = true)
-        b.sf2.bind(Tie("SAD", "RAW", note = keepTogether("Sun 23 Nov")), narrow = true)
-        b.finalTie.bind(Tie("MAR", null, note = keepTogether("Sat 29 Nov")), narrow = true)
-        b.bracketNote.text = getString(R.string.standings_bracket_note, keepTogether("Sat 29 Nov, 7:00 pm"))
-    }
-
-    private fun stats() {
-        b.statsArea.isVisible = true
         b.goalsHead.title.setText(R.string.standings_goals)
         b.assistsHead.title.setText(R.string.standings_assists)
         b.cardsHead.title.setText(R.string.standings_cards)
-        fun stat(name: String, team: String, n: Int) = PlayerRow(name, SampleData.teamName(team), Trail.Stat(n.toString()))
-        fun booked(name: String, team: String, yellow: Int, red: Int) = PlayerRow(name, SampleData.teamName(team), Trail.Cards(yellow, red))
-        if (cup) {
-            b.goals.showRows(PlayerRowAdapter(listOf(stat("Zain Abbas", "MAR", 3), stat("Danish Iqbal", "CAP", 3)), compact = true))
-            b.assists.showRows(PlayerRowAdapter(listOf(stat("Usman Tariq", "MAR", 2), stat("Owais Siddiqui", "RAW", 2)), compact = true))
-            b.cards.showRows(PlayerRowAdapter(listOf(booked("Faizan Malik", "MAR", 1, 0), booked("Junaid Akhtar", "POT", 1, 0)), compact = true))
-        } else {
-            b.goals.showRows(PlayerRowAdapter(listOf(stat("Zain Abbas", "MAR", 6), stat("Danish Iqbal", "CAP", 5)), compact = true))
-            b.assists.showRows(PlayerRowAdapter(listOf(stat("Usman Tariq", "MAR", 5), stat("Hamza Ali", "MAR", 4)), compact = true))
-            b.cards.showRows(PlayerRowAdapter(listOf(booked("Faizan Malik", "MAR", 2, 0), booked("Waqas Anwar", "RAW", 1, 1)), compact = true))
+        listOf(R.string.standings_table, R.string.standings_playoffs, R.string.standings_stats)
+            .forEach { b.tabs.addTab(b.tabs.newTab().setText(it).setTag(it), false) }
+        shownTab = if (versionOr(StandingsVersion.TABLE) == StandingsVersion.STATS) R.string.standings_stats else R.string.standings_table
+        b.tabs.getTabAt(if (shownTab == R.string.standings_stats) 2 else 0)?.select()
+        b.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                shownTab = tab.tag as Int
+                data?.let(::show)
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+
+        val g = graph
+        combine(g.competitions.observeMine(), g.competitions.observePicked(), g.connectivity.online, g.teams.observeMine()) { mine, picked, online, myTeams ->
+            Triple(mine to myTeams.map { it.id }.toSet(), picked, online)
+        }.flatMapLatest { (mineAndTeams, picked, online) ->
+            val (mine, myTeams) = mineAndTeams
+            if (picked == null) {
+                flowOf(StandingsData(mine, null, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), myTeams, online))
+            } else {
+                val id = picked.competition.id
+                combine(g.teams.observeApproved(id), g.matches.observeCompetition(id), g.matches.observeCompetitionEvents(id)) { teams, matches, events ->
+                    Triple(teams, matches, events)
+                }.flatMapLatest { (teams, matches, events) ->
+                    val ids = events.flatMap { listOfNotNull(it.playerId, it.assistId) }.distinct()
+                    combine(g.teams.observePeople(ids), membersOf(teams)) { people, members ->
+                        StandingsData(mine, picked, teams, matches, events, members, people, myTeams, online)
+                    }
+                }
+            }
+        }.show { render(it) }
+    }
+
+    private fun membersOf(teams: List<TeamRec>) = graph.db.members().observeSquads(teams.map { it.id })
+
+    override fun onStart() {
+        super.onStart()
+        val g = graph
+        refresh(
+            { g.picked.id.value?.let { g.teams.refreshCompetitionTeams(it) } ?: Outcome.Ok(Unit) },
+            { g.picked.id.value?.let { g.matches.refreshCompetition(it) } ?: Outcome.Ok(Unit) },
+        )
+    }
+
+    private fun render(d: StandingsData) {
+        data = d
+        bindLeagueRow(b.league, d.mine, d.picked, d.online)
+        show(d)
+    }
+
+    private fun show(d: StandingsData) {
+        listOf(b.tableArea, b.playoffs.root, b.bracketArea, b.statsArea).forEach { it.isVisible = false }
+        val c = d.picked?.competition
+        if (c == null || d.teams.isEmpty()) {
+            b.playoffs.root.isVisible = true
+            b.playoffs.bind(
+                R.drawable.ic_leaderboard, getString(R.string.standings_empty_title),
+                getString(if (c == null) R.string.teams_empty_follow else R.string.standings_empty_body),
+            )
+            return
+        }
+        when (shownTab) {
+            R.string.standings_table -> table(d, c)
+            R.string.standings_playoffs -> {
+                b.playoffs.root.isVisible = true
+                b.playoffs.bind(
+                    R.drawable.ic_emoji_events, getString(R.string.standings_playoffs_title),
+                    if (c.playoffTeams > 0) getString(R.string.standings_playoffs_after, c.playoffTeams) else getString(R.string.standings_no_playoffs),
+                )
+            }
+            else -> stats(d)
+        }
+    }
+
+    private fun table(d: StandingsData, c: com.leaguex.app.data.rows.CompetitionRec) {
+        b.tableArea.isVisible = true
+        val table = Standings.table(d.matches, d.teams.map { it.id }, PointsRules(c.pointsWin, c.pointsDraw, c.pointsLoss), Teams::name)
+        b.table.showRows(
+            TableAdapter(
+                table.mapIndexed { i, r -> r.row(i + 1) },
+                highlight = table.firstOrNull { it.teamId in d.myTeams }?.teamId,
+                playoffAfter = c.playoffTeams.takeIf { it > 0 },
+                onClick = { startActivity(screen(TeamActivity::class).putExtra(Extras.ID, it.code)) },
+            ),
+        )
+    }
+
+    private fun stats(d: StandingsData) {
+        b.statsArea.isVisible = true
+        val names = d.people.associate { it.id to it.fullName }
+        val teamOf = d.members.associate { it.playerId to it.teamId }
+        fun teamName(player: String) = Teams.name(teamOf[player])
+        val goals = Stats.goals(d.events).take(5).map { PlayerRow(names[it.playerId] ?: "", teamName(it.playerId), Trail.Stat(it.value.toString())) to it.playerId }
+        val assists = Stats.assists(d.events).take(5).map { PlayerRow(names[it.playerId] ?: "", teamName(it.playerId), Trail.Stat(it.value.toString())) to it.playerId }
+        val cards = Stats.cards(d.events).take(5).map { PlayerRow(names[it.playerId] ?: "", teamName(it.playerId), Trail.Cards(it.yellow, it.red)) to it.playerId }
+        fun open(list: List<Pair<PlayerRow, String>>) = { row: PlayerRow ->
+            list.firstOrNull { it.first == row }?.let { startActivity(screen(PlayerActivity::class).putExtra(Extras.ID, it.second)) }
+            Unit
+        }
+        b.goalsHead.root.isVisible = goals.isNotEmpty()
+        b.assistsHead.root.isVisible = assists.isNotEmpty()
+        b.cardsHead.root.isVisible = cards.isNotEmpty()
+        b.goals.showRows(PlayerRowAdapter(goals.map { it.first }, compact = true, onClick = open(goals)))
+        b.assists.showRows(PlayerRowAdapter(assists.map { it.first }, compact = true, onClick = open(assists)))
+        b.cards.showRows(PlayerRowAdapter(cards.map { it.first }, compact = true, onClick = open(cards)))
+        if (goals.isEmpty() && assists.isEmpty() && cards.isEmpty()) {
+            b.statsArea.isVisible = false
+            b.playoffs.root.isVisible = true
+            b.playoffs.bind(R.drawable.ic_leaderboard, getString(R.string.standings_no_stats_title), getString(R.string.standings_no_stats_body))
         }
     }
 }

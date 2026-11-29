@@ -1,40 +1,43 @@
 package com.leaguex.app.kit
 
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.LayerDrawable
 import android.widget.TextView
-import androidx.annotation.ColorRes
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import com.leaguex.app.R
-
-/** Each team's colour, by short code (kit.css --team-*). */
-private val TEAM_COLOURS = mapOf(
-    "CAP" to R.color.team_cap,
-    "MAR" to R.color.team_mar,
-    "POT" to R.color.team_pot,
-    "RAW" to R.color.team_raw,
-    "KHY" to R.color.team_khy,
-    "SAD" to R.color.team_sad,
-    "PIN" to R.color.team_pin,
-    "KOH" to R.color.team_koh,
-)
-
-/** [code]'s team colour, or the line colour for a team still to be decided. */
-@ColorRes
-fun teamColour(code: String): Int = TEAM_COLOURS[code] ?: R.color.line
-
-/** Teams whose colour is light enough to need ink text on their crest (data.js `ink: true`). */
-private val INK_TEXT = setOf("POT")
+import com.leaguex.app.data.rows.TeamRec
 
 /**
- * Makes this TextView [code]'s crest: the short code on the team colour, in ink for Potohar Lions and white for
- * the others. Style the view Widget.LeagueX.Crest.<Size>; with .Ring, only the circle inside the ring is coloured.
- * An unknown code gets the line colour, as a team still to be decided does.
+ * The teams the app knows, by id, so rows and cards can draw a team's crest and name from just its id. The app keeps it
+ * up to date from the phone's copy (LeagueXApp); a team it doesn't know yet shows as still to be decided.
  */
-fun TextView.crest(code: String) {
-    text = code
-    setTextColor(ContextCompat.getColor(context, if (code in INK_TEXT) R.color.ink else R.color.on_blue))
-    val colour = ContextCompat.getColor(context, TEAM_COLOURS[code] ?: R.color.line)
+object Teams {
+    @Volatile
+    var current: Map<String, TeamRec> = emptyMap()
+
+    fun of(id: String?): TeamRec? = id?.let { current[it] }
+
+    fun name(id: String?): String = of(id)?.name ?: "To be decided"
+
+    fun code(id: String?): String = of(id)?.shortCode ?: "?"
+}
+
+/** The eight team colours the kit offers when a team is made (kit.css --team-*). */
+val TEAM_COLOURS = listOf("#1F3FD1", "#0E7C66", "#E0B100", "#C62828", "#6A3FB5", "#00838F", "#EF6C00", "#37474F")
+
+/**
+ * Makes this TextView the crest of the team with [teamId]: its short code on its colour, in ink when the colour is
+ * light and white otherwise. Style the view Widget.LeagueX.Crest.<Size>; with .Ring, only the circle inside the ring
+ * is coloured. A team that isn't known yet gets "?" on the line colour.
+ */
+fun TextView.crest(teamId: String?) {
+    val team = Teams.of(teamId)
+    text = team?.shortCode ?: "?"
+    val colour = team?.color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: ContextCompat.getColor(context, R.color.line)
+    val light = ColorUtils.calculateLuminance(colour) > 0.5
+    setTextColor(ContextCompat.getColor(context, if (light || team == null) R.color.ink else R.color.on_blue))
     if (background == null) setBackgroundResource(R.drawable.bg_crest)
     val ringed = background as? LayerDrawable
     if (ringed?.findDrawableByLayerId(R.id.crest_fill) != null) {

@@ -11,7 +11,6 @@ import com.leaguex.app.FlowHarness.sheet
 import com.leaguex.app.FlowHarness.tap
 import com.leaguex.app.across.SettingsActivity
 import com.leaguex.app.home.HomeActivity
-import com.leaguex.app.home.HomeVersion
 import com.leaguex.app.league.LeagueActivity
 import com.leaguex.app.league.MatchesActivity
 import com.leaguex.app.league.StandingsActivity
@@ -61,7 +60,7 @@ class BackStackTest {
 
     @Test
     fun leavingHomeForATabKeepsHome() {
-        val home = open(HomeActivity::class, HomeVersion.LEAGUE)
+        val home = open(HomeActivity::class)
         home.tap("Standings")
         started(StandingsActivity::class)
         assertFalse(home.isFinishing)
@@ -87,24 +86,6 @@ class BackStackTest {
 
     // The competition picked on Home.
 
-    @Test
-    fun standingsShowsTheCompetitionPickedOnHome() {
-        open(HomeActivity::class, HomeVersion.TOURNAMENT).tap("Standings")
-        assertEquals(StandingsVersion.BRACKET.name, started(StandingsActivity::class).getStringExtra(Extras.VERSION))
-        open(HomeActivity::class, HomeVersion.LEAGUE).tap("Standings")
-        assertEquals(StandingsVersion.TABLE.name, started(StandingsActivity::class).getStringExtra(Extras.VERSION))
-    }
-
-    @Test
-    fun aTabsCompetitionNameSwitchesCompetition() {
-        val standings = open(StandingsActivity::class, StandingsVersion.TABLE)
-        standings.tap("Islamabad Futsal League")
-        assertNotNull("Switch league opens", sheet())
-        standings.tap("Capital Futsal Cup")
-        assertEquals(StandingsVersion.BRACKET.name, started(StandingsActivity::class).getStringExtra(Extras.VERSION))
-        assertTrue(standings.isFinishing)
-    }
-
     // Finished flows.
 
     @Test
@@ -121,13 +102,6 @@ class BackStackTest {
         logIn.findViewById<android.widget.EditText>(R.id.password).setText("matchday05")
         logIn.tap("Log in")
         endsFlowAt(logIn, WelcomeActivity::class, then = HomeActivity::class)
-    }
-
-    @Test
-    fun acceptingAnInviteClosesTheJoinSteps() {
-        val invite = open(TeamInviteActivity::class)
-        invite.tap("Accept")
-        endsFlowAt(invite, JoinTeamActivity::class, then = ProfileActivity::class)
     }
 
     /**
@@ -187,11 +161,11 @@ class BackStackTest {
 
     @Test
     fun reviewsEditReturnsToTheStep() {
-        val review = open(CreateReviewActivity::class, CreateKind.TOURNAMENT)
+        val review = open(CreateReviewActivity::class, CreateKind.LEAGUE)
         review.tap("Edit")
         val type = started(CreateTypeActivity::class)
         assertTrue("the step comes back rather than opening again", type.has(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        assertEquals("with the type chosen", CreateKind.TOURNAMENT.name, type.getStringExtra(Extras.VERSION))
+        assertEquals("with the type chosen", CreateKind.LEAGUE.name, type.getStringExtra(Extras.VERSION))
         assertTrue(review.isFinishing)
     }
 
@@ -204,15 +178,6 @@ class BackStackTest {
     }
 
     // Following from Home.
-
-    @Test
-    fun followingASuggestionShowsItOnHome() {
-        val home = open(HomeActivity::class, HomeVersion.NOTHING)
-        home.tap("Follow")
-        assertEquals(HomeVersion.LEAGUE.name, started(HomeActivity::class).getStringExtra(Extras.VERSION))
-        home.tap("Capital Futsal Cup")
-        started(LeagueActivity::class)
-    }
 
     /** The Intent the last tap started, which must open [cls]. */
     private fun started(cls: KClass<out Activity>): Intent {

@@ -79,6 +79,9 @@ interface TeamDao {
     @Query("SELECT * FROM teams")
     suspend fun all(): List<TeamRec>
 
+    @Query("SELECT * FROM teams")
+    fun observeAll(): Flow<List<TeamRec>>
+
     /** Teams [userId] captains or has joined. */
     @Query(
         "SELECT t.* FROM teams t WHERE t.captainId = :userId OR t.id IN " +

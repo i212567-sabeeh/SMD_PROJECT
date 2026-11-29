@@ -5,7 +5,7 @@ import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.leaguex.app.R
-import com.leaguex.app.data.SampleData
+import com.leaguex.app.kit.Teams
 import com.leaguex.app.databinding.ItemPlayerRowBinding
 import com.leaguex.app.databinding.ItemTeamRowBinding
 import com.leaguex.app.kit.StatusKind
@@ -137,7 +137,7 @@ class TeamRowAdapter(
         val t = items[position]
         val b = holder.binding
         b.crest.crest(t.code)
-        b.name.text = SampleData.teamName(t.code)
+        b.name.text = Teams.name(t.code)
         b.meta.isVisible = t.meta != null
         b.meta.text = t.meta
         b.chevron.isVisible = t.chevron

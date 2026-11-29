@@ -12,6 +12,21 @@ object TestViews {
     /** Runs everything waiting on the main thread. */
     fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
+    /**
+     * Waits (up to [millis]) until [condition] holds, running the main thread meanwhile: the phone's database delivers
+     * its data on a background thread, so a screen fills in a moment after it opens.
+     */
+    fun waitFor(millis: Long = 3_000, condition: () -> Boolean): Boolean {
+        val end = System.currentTimeMillis() + millis
+        while (System.currentTimeMillis() < end) {
+            idle()
+            if (condition()) return true
+            Thread.sleep(20)
+        }
+        idle()
+        return condition()
+    }
+
     /** The text of every shown TextView under [view] (its hint when it has no text), in tree order, as one line. */
     fun textOf(view: View): String = normalize(mutableListOf<CharSequence>().also { collect(view, it) }.joinToString(" "))
 

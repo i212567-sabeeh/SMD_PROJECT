@@ -38,6 +38,17 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w412dp-h917dp-xxhdpi")
 class RowsTest {
 
+    /** The kit draws teams from the team directory, by id; the sample teams go in with their codes as ids. */
+    @org.junit.Before
+    fun knowTheSampleTeams() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<LeagueXApp>()
+        val teams = SampleData.TEAMS.values.map {
+            com.leaguex.app.data.rows.TeamRec(id = it.code, name = it.name, shortCode = it.code, color = "#1F3FD1", captainId = "c")
+        }
+        kotlinx.coroutines.runBlocking { app.graph.db.teams().upsert(*teams.toTypedArray()) }
+        TestViews.waitFor { com.leaguex.app.kit.Teams.current.containsKey("MAR") }
+    }
+
     @Test
     fun rowsShowTheirData() {
         val mar = SampleData.SQUADS.getValue("MAR")

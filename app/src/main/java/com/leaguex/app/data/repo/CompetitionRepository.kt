@@ -82,6 +82,10 @@ class CompetitionRepository(
 
     fun observe(id: String): Flow<CompetitionRec?> = db.competitions().observe(id)
 
+    /** The competition picked on Home (or your first), which every tab shows; null when you follow nothing. */
+    fun observePicked(): Flow<MyCompetition?> =
+        combine(observeMine(), picked.id) { mine, id -> mine.firstOrNull { it.competition.id == id } ?: mine.firstOrNull() }
+
     fun observeFollowing(id: String): Flow<Boolean> {
         val userId = me ?: return flowOf(false)
         return db.competitions().observeFollows(userId).map { follows -> follows.any { it.competitionId == id } }
@@ -102,8 +106,12 @@ class CompetitionRepository(
         }
     }
 
+    /** A competition, with its organizer's name. */
     suspend fun refresh(id: String): Outcome<CompetitionRec> = attempt(connectivity) {
-        remote.competition(id).also { db.competitions().upsert(it) }
+        remote.competition(id).also {
+            db.competitions().upsert(it)
+            db.people().upsert(*remote.profiles(listOf(it.organizerId)).toTypedArray())
+        }
     }
 
     suspend fun refreshJoinCode(id: String): Outcome<String?> = attempt(connectivity) {

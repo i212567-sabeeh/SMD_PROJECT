@@ -1,56 +1,84 @@
 package com.leaguex.app.home
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
 import com.leaguex.app.Extras
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
 import com.leaguex.app.Tab
 import com.leaguex.app.across.opensSyncStatus
-import com.leaguex.app.data.MatchRow
-import com.leaguex.app.data.MatchState
-import com.leaguex.app.data.SampleData
-import com.leaguex.app.data.Session
+import com.leaguex.app.data.Outcome
+import com.leaguex.app.data.message
+import com.leaguex.app.data.repo.MyCompetition
+import com.leaguex.app.data.rows.CompetitionRec
+import com.leaguex.app.data.rows.EntryRec
+import com.leaguex.app.data.rows.MatchRec
+import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.databinding.ActivityHomeBinding
+import com.leaguex.app.domain.PointsRules
+import com.leaguex.app.domain.Standings
+import com.leaguex.app.graph
+import com.leaguex.app.kit.Dates
 import com.leaguex.app.kit.StatusKind
-import com.leaguex.app.kit.Tie
-import com.leaguex.app.kit.bind
-import com.leaguex.app.kit.keepTogether
+import com.leaguex.app.kit.Teams
+import com.leaguex.app.kit.minuteText
+import com.leaguex.app.kit.roundName
+import com.leaguex.app.kit.row
 import com.leaguex.app.kit.rows.ActionRow
 import com.leaguex.app.kit.rows.ActionRowAdapter
-import com.leaguex.app.kit.rows.EventAdapter
 import com.leaguex.app.kit.rows.MatchRowAdapter
 import com.leaguex.app.kit.rows.ResultRowAdapter
 import com.leaguex.app.kit.rows.TableAdapter
 import com.leaguex.app.kit.rows.showRows
+import com.leaguex.app.kit.showMessage
 import com.leaguex.app.kit.status
 import com.leaguex.app.league.LeagueActivity
 import com.leaguex.app.league.MatchActivity
-import com.leaguex.app.league.MatchVersion
 import com.leaguex.app.league.StandingsActivity
-import com.leaguex.app.league.StandingsVersion
 import com.leaguex.app.matchday.LineupsActivity
 import com.leaguex.app.matchday.RecordMatchActivity
-import com.leaguex.app.matchday.RecordMatchVersion
-import com.leaguex.app.news.AnnouncementActivity
 import com.leaguex.app.news.NotificationsActivity
 import com.leaguex.app.news.SearchActivity
 import com.leaguex.app.organizer.DashboardActivity
+import com.leaguex.app.organizer.FixturesActivity
 import com.leaguex.app.organizer.TeamRequestsActivity
+import com.leaguex.app.screen
 import kotlin.math.roundToInt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
-/** 08 Home's versions, one per Figma frame. */
-enum class HomeVersion { LEAGUE, TOURNAMENT, LIVE, NOTHING, OFFLINE, ORGANIZER }
+/** What Home draws from. */
+private data class HomeData(
+    val mine: List<MyCompetition>,
+    val picked: MyCompetition?,
+    val matches: List<MatchRec>,
+    val entries: List<EntryRec>,
+    val myTeams: Set<String>,
+    val online: Boolean,
+    val me: ProfileRec?,
+    val suggestions: List<CompetitionRec>,
+)
 
-/** 08 Home: the followed competition's match that matters now, and the lists around it. */
+/**
+ * 08 Home: the picked competition's match that matters now (the one you're recording, the live one, or your next),
+ * then its table and latest results. Following nothing, it suggests the newest competitions.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeActivity : LeagueXActivity() {
 
     override val tab: Tab get() = Tab.HOME
 
     private lateinit var b: ActivityHomeBinding
+    private val suggestions = MutableStateFlow<List<CompetitionRec>>(emptyList())
+    private var shown: HomeData? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,228 +88,238 @@ class HomeActivity : LeagueXActivity() {
         fitSystemBars(top = b.blueBlock, bottom = null)
         bottomNav(b.bottomNav.root)
 
-        val version = versionOr(HomeVersion.LEAGUE)
-        Session.competition = if (version == HomeVersion.TOURNAMENT) SampleData.CUP else SampleData.LEAGUE
+        val switch = View.OnClickListener { switchLeague() }
+        b.league.leagueName.setOnClickListener(switch)
+        b.league.switchArrow.setOnClickListener(switch)
+        b.top.search.setOnClickListener { go(SearchActivity::class) }
+        b.top.notifications.setOnClickListener { go(NotificationsActivity::class) }
+        b.findLeagues.setOnClickListener { go(SearchActivity::class) }
+        b.offline.root.opensSyncStatus()
+
+        val g = graph
+        val me = g.auth.userId.orEmpty()
+        combine(g.competitions.observeMine(), g.picked.id, g.connectivity.online) { mine, pickedId, online -> Triple(mine, pickedId, online) }
+            .flatMapLatest { (mine, pickedId, online) ->
+                val picked = mine.firstOrNull { it.competition.id == pickedId } ?: mine.firstOrNull()
+                if (picked == null) {
+                    combine(suggestions, g.profiles.observe(me)) { s, profile -> HomeData(mine, null, emptyList(), emptyList(), emptySet(), online, profile, s) }
+                } else {
+                    val id = picked.competition.id
+                    combine(g.matches.observeCompetition(id), g.teams.observeEntries(id), g.teams.observeMine(), flowOf(Unit)) { matches, entries, myTeams, _ ->
+                        HomeData(mine, picked, matches, entries.map { it.entry }, myTeams.map { it.id }.toSet(), online, null, emptyList())
+                    }
+                }
+            }
+            .show { render(it) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val g = graph
+        refresh(
+            { g.competitions.refreshMine() },
+            { g.teams.refreshMine() },
+            { g.picked.id.value?.let { g.teams.refreshCompetitionTeams(it) } ?: Outcome.Ok(Unit) },
+            { g.picked.id.value?.let { g.matches.refreshCompetition(it) } ?: Outcome.Ok(Unit) },
+        )
+        lifecycleScope.launch { (g.competitions.latest() as? Outcome.Ok)?.let { suggestions.value = it.value } }
+    }
+
+    /** 09 Switch league: picking another competition shows it here and on every tab. */
+    private fun switchLeague() {
+        val data = shown ?: return
+        showSwitchLeague(data.mine, data.picked?.competition?.id) { competition ->
+            graph.picked.pick(competition.id)
+            refresh({ graph.teams.refreshCompetitionTeams(competition.id) }, { graph.matches.refreshCompetition(competition.id) })
+        }
+    }
+
+    private fun render(d: HomeData) {
+        shown = d
         listOf(
             b.tableSection, b.resultsSection, b.semisSection, b.quartersSection, b.eventsSection, b.earlierSection,
             b.popularSection, b.attentionSection, b.recordedSection,
         ).forEach { it.isVisible = false }
-        when (version) {
-            HomeVersion.LEAGUE -> league()
-            HomeVersion.TOURNAMENT -> tournament()
-            HomeVersion.LIVE -> live()
-            HomeVersion.NOTHING -> nothingFollowed()
-            HomeVersion.OFFLINE -> offline()
-            HomeVersion.ORGANIZER -> organizer()
-        }
-
-        // Taps: the league name opens 09 Switch league; the hero's buttons open the match or the bracket.
-        val switch = View.OnClickListener { switchLeague() }
-        b.league.leagueName.setOnClickListener(switch)
-        b.league.switchArrow.setOnClickListener(switch)
-        b.primary.setOnClickListener {
-            when (version) {
-                HomeVersion.LIVE -> go(MatchActivity::class, MatchVersion.LIVE)
-                HomeVersion.TOURNAMENT -> go(StandingsActivity::class, StandingsVersion.BRACKET)
-                HomeVersion.ORGANIZER -> go(RecordMatchActivity::class, RecordMatchVersion.FIRST_HALF)
-                HomeVersion.NOTHING -> Unit
-                else -> go(MatchActivity::class, MatchVersion.BEFORE)
-            }
-        }
-        b.top.search.setOnClickListener { go(SearchActivity::class) }
-        b.top.notifications.setOnClickListener { go(NotificationsActivity::class) }
-        b.notice.setOnClickListener { go(AnnouncementActivity::class) }
-        b.findLeagues.setOnClickListener { go(SearchActivity::class) }
-        if (version == HomeVersion.ORGANIZER) b.secondary.setOnClickListener { go(DashboardActivity::class) }
-        if (version == HomeVersion.LIVE) b.secondary.setOnClickListener { go(MatchActivity::class, MatchVersion.LIVE) }
-        if (sheetToOpen == SHEET_SWITCH_LEAGUE) switchLeague()
-    }
-
-    /** Home is single-top: choosing another competition in 09 Switch league reopens it in that version. */
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        if (intent.hasExtra(Extras.VERSION)) {
-            setIntent(intent)
-            recreate()
-        }
-    }
-
-    /** 09 Switch league: picking the cup or the league shows its Home. */
-    private fun switchLeague() = showSwitchLeague { go(HomeActivity::class, homeVersionFor(it)) }
-
-    private fun openResult(@Suppress("UNUSED_PARAMETER") row: MatchRow) = go(MatchActivity::class, MatchVersion.FULL_TIME)
-
-    // The versions.
-
-    private fun league() {
-        leagueRow(SampleData.LEAGUE.name)
-        b.notice.isVisible = true
-        b.noticeText.text = getString(R.string.home_notice, SampleData.NEXT_MATCHDAY)
-        nextMatch()
-        table()
-        results(2)
-    }
-
-    private fun tournament() {
-        leagueRow(SampleData.CUP.name)
-        hero(
-            label = getString(R.string.home_next_match), pill = getString(R.string.home_final),
-            away = getString(R.string.home_tbd_code), awayName = getString(R.string.home_either, "SAD", "RAW"),
-            meta = listOf(FINAL_DATE, "7:00 pm", SampleData.LEAGUE.venue, "Court 2"),
-        )
-        nextButtons()
-        section(b.semisSection, b.semisHead.title, R.string.home_semis)
-        b.semiOne.bind(Tie("MAR", "CAP", 2, 2, note = getString(R.string.home_pens_note, "MAR", 4, 3), winner = "MAR"))
-        b.semiTwo.bind(Tie("SAD", "RAW", note = keepTogether("Sun 23 Nov, 6:00 pm")))
-        section(b.quartersSection, b.quartersHead.title, R.string.home_quarters)
-        b.quarters.showRows(ResultRowAdapter(SampleData.CUP_QUARTERS) { go(StandingsActivity::class, StandingsVersion.BRACKET) })
-    }
-
-    private fun live() {
-        leagueRow(SampleData.LEAGUE.name)
-        hero(
-            label = getString(R.string.home_live_now), live = getString(R.string.home_live, "32'"),
-            mid = "2–1", midIsScore = true,
-            meta = listOf(getString(R.string.home_matchday, SampleData.NEXT_MATCHDAY), SampleData.LEAGUE.venue, "Court 2"),
-        )
-        b.primary.setText(R.string.home_follow_live)
-        b.secondary.setText(R.string.home_line_ups)
-        b.secondary.icon = null
-        section(b.eventsSection, b.eventsHead.title, R.string.home_in_this_match)
-        val raw = SampleData.MAR_RAW
-        b.events.showRows(EventAdapter(listOf(raw[5], raw[4], raw[3], raw[1], raw[0])), divided = false)
-        section(b.earlierSection, b.earlierHead.title, R.string.home_earlier_today)
-        b.earlier.showRows(ResultRowAdapter(SampleData.EARLIER_TODAY, ::openResult))
-    }
-
-    private fun nothingFollowed() {
+        b.offline.root.isVisible = !d.online
+        b.saved.isVisible = false
+        b.notice.isVisible = false
         b.top.badge.isVisible = false
+        val picked = d.picked
+        val state = homeState(picked?.competition, graph.auth.userId, d.matches.any { it.isLive }, d.online)
+        if (picked == null || state.kind == HomeKind.NOTHING_FOLLOWED) {
+            nothingFollowed(d)
+            return
+        }
+        b.welcome.isVisible = false
+        b.league.root.isVisible = true
+        val c = picked.competition
+        b.league.leagueName.text = c.name
+        if (state.offline) b.league.status.status(StatusKind.OFFLINE, getString(R.string.home_offline))
+        else b.league.status.status(StatusKind.SYNCED_ON_BLUE, getString(R.string.home_synced))
+        val live = d.matches.firstOrNull { it.isLive }
+        when {
+            state.organizer -> organizer(c, d)
+            live != null -> live(c, live)
+            else -> nextMatch(c, d)
+        }
+        table(c, d)
+        results(c, d)
+    }
+
+    private fun nothingFollowed(d: HomeData) {
         b.league.root.isVisible = false
         b.hero.isVisible = false
         b.welcome.isVisible = true
-        b.welcomeTitle.text = getString(R.string.home_welcome, SampleData.ME.name.substringBefore(' '))
+        val first = d.me?.fullName?.trim()?.substringBefore(' ')?.ifBlank { null }
+        b.welcomeTitle.text = getString(R.string.home_welcome, first ?: getString(R.string.home_there))
         b.content.updatePadding(top = dp(24))
-        section(b.popularSection, b.popularHead.title, getString(R.string.home_popular, SampleData.ME.city))
-        val follow = getString(R.string.home_follow)
-        // Follow shows the competition on Home, as following it from its League page does; a row opens that page.
+        if (d.suggestions.isEmpty()) return
+        section(b.popularSection, b.popularHead.title, getString(R.string.home_newest))
+        val rows = d.suggestions.map { ActionRow(R.drawable.ic_emoji_events, it.name, describe(it), getString(R.string.home_follow)) }
+        val byRow = rows.zip(d.suggestions).toMap()
         b.popular.showRows(
             ActionRowAdapter(
-                SampleData.SUGGESTIONS.map { (name, about) -> ActionRow(R.drawable.ic_emoji_events, name, about, follow) },
-                onAction = { row ->
-                    val competition = if (row.title == SampleData.CUP.name) SampleData.CUP else SampleData.LEAGUE
-                    go(HomeActivity::class, homeVersionFor(competition))
-                },
-                onClick = { go(LeagueActivity::class) },
+                rows,
+                onAction = { row -> byRow[row]?.let { follow(it) } },
+                onClick = { row -> byRow[row]?.let { startActivity(screen(LeagueActivity::class).putExtra(Extras.ID, it.id)) } },
             ),
         )
     }
 
-    private fun offline() {
-        b.offline.root.isVisible = true
-        b.offline.root.opensSyncStatus()
-        (b.league.root.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.topMargin = dp(8)
-        leagueRow(SampleData.LEAGUE.name)
-        b.league.status.status(StatusKind.OFFLINE, getString(R.string.home_offline))
-        nextMatch()
-        b.saved.isVisible = true
-        b.saved.text = getString(R.string.home_saved_on, keepTogether("Fri 14 Nov, 9:12 pm"))
-        table()
-        results(1)
+    private fun follow(competition: CompetitionRec) {
+        act(action = { graph.competitions.follow(competition.id) }) {
+            refresh({ graph.teams.refreshCompetitionTeams(competition.id) }, { graph.matches.refreshCompetition(competition.id) })
+        }
     }
 
-    private fun organizer() {
-        leagueRow(SampleData.LEAGUE.name)
-        val next = SampleData.MATCHDAY5.first { it.home == "MAR" }
-        hero(
-            label = keepTogether(getString(R.string.home_today, next.home, next.away, next.time.orEmpty())),
-            pill = getString(R.string.home_you_organize),
-            meta = listOf(getString(R.string.home_next_to_record, SampleData.LEAGUE.venue), next.venue.orEmpty()),
-        )
-        b.primary.setText(R.string.home_record_match)
-        b.primary.setIconResource(R.drawable.ic_sports_soccer)
+    /** The organizer's Home: the match to record next, then what needs doing. */
+    private fun organizer(c: CompetitionRec, d: HomeData) {
+        val next = d.matches.filter { !it.isFinished && it.homeTeamId != null }.sortedWith(compareBy({ !it.isLive }, { it.kickoffAt ?: "~" })).firstOrNull()
+        if (next == null) {
+            b.hero.isVisible = false
+        } else {
+            val label = when {
+                next.isLive -> getString(R.string.home_live_now)
+                Dates.isToday(next.kickoffAt) -> getString(R.string.home_today_to_record)
+                else -> getString(R.string.home_next_to_record_plain)
+            }
+            hero(label, next, c, pill = getString(R.string.home_you_organize))
+            b.primary.setText(R.string.home_record_match)
+            b.primary.setIconResource(R.drawable.ic_sports_soccer)
+            b.primary.setOnClickListener {
+                startActivity(screen(if (next.isLive) RecordMatchActivity::class else LineupsActivity::class).putExtra(Extras.ID, next.id))
+            }
+        }
         b.secondary.setText(R.string.home_dashboard)
         b.secondary.icon = null
-        section(b.attentionSection, b.attentionHead.title, R.string.home_attention)
-        val requests = listOf("SAD", "PIN", "KOH").joinToString(", ") { SampleData.teamName(it) }
-        val lineUps = ActionRow(R.drawable.ic_checklist, getString(R.string.home_lineups_not_set), keepTogether("${next.home} vs ${next.away}, ${next.time}"))
-        b.attention.showRows(
-            ActionRowAdapter(
-                listOf(
-                    ActionRow(R.drawable.ic_group_add, getString(R.string.home_team_requests, 3), "${SampleData.WINTER.name}: $requests", getString(R.string.home_review)),
-                    lineUps,
-                ),
-                onClick = { row -> if (row == lineUps) go(LineupsActivity::class) else go(TeamRequestsActivity::class) },
-                onAction = { go(TeamRequestsActivity::class) },
-            ),
-        )
-        section(b.recordedSection, b.recordedHead.title, R.string.home_recorded_today)
-        b.recorded.showRows(MatchRowAdapter(SampleData.EARLIER_TODAY.reversed().map { it.copy(state = MatchState.RESULT) }, ::openResult))
+        b.secondary.setOnClickListener { startActivity(screen(DashboardActivity::class).putExtra(Extras.ID, c.id)) }
+
+        val todo = mutableListOf<Pair<ActionRow, () -> Unit>>()
+        val pending = d.entries.count { it.status == EntryRec.STATUS_PENDING }
+        if (pending > 0) {
+            todo += ActionRow(R.drawable.ic_group_add, resources.getQuantityString(R.plurals.home_requests, pending, pending), c.name, getString(R.string.home_review)) to
+                { startActivity(screen(TeamRequestsActivity::class).putExtra(Extras.ID, c.id)) }
+        }
+        val approved = d.entries.count { it.status == EntryRec.STATUS_APPROVED }
+        if (d.matches.isEmpty() && approved >= 2) {
+            todo += ActionRow(R.drawable.ic_calendar_month, getString(R.string.home_make_fixtures), resources.getQuantityString(R.plurals.home_teams_in, approved, approved), getString(R.string.home_start)) to
+                { startActivity(screen(FixturesActivity::class).putExtra(Extras.ID, c.id)) }
+        }
+        if (todo.isNotEmpty()) {
+            section(b.attentionSection, b.attentionHead.title, getString(R.string.home_attention))
+            val actions = todo.toMap()
+            b.attention.showRows(ActionRowAdapter(todo.map { it.first }, onAction = { actions[it]?.invoke() }, onClick = { actions[it]?.invoke() }))
+        }
+        val today = d.matches.filter { it.isFinished && Dates.isToday(it.kickoffAt) }
+        if (today.isNotEmpty()) {
+            section(b.recordedSection, b.recordedHead.title, getString(R.string.home_recorded_today))
+            b.recorded.showRows(MatchRowAdapter(today.map { it.row(c) }) { openMatch(it.home, it.away, today) })
+        }
     }
 
-    // Parts the versions share.
-
-    private fun leagueRow(name: String) {
-        b.league.leagueName.text = name
-        b.league.status.status(StatusKind.SYNCED_ON_BLUE, getString(R.string.home_synced))
+    private fun live(c: CompetitionRec, live: MatchRec) {
+        hero(getString(R.string.home_live_now), live, c, liveMinute = live.minuteText(c.halfMinutes))
+        b.primary.setText(R.string.home_follow_live)
+        b.primary.setOnClickListener { startActivity(screen(MatchActivity::class).putExtra(Extras.ID, live.id)) }
+        b.secondary.setText(R.string.home_match_details)
+        b.secondary.icon = null
+        b.secondary.setOnClickListener { startActivity(screen(MatchActivity::class).putExtra(Extras.ID, live.id)) }
     }
 
-    /** The next match, matchday 5's MAR vs RAW (League and Offline). */
-    private fun nextMatch() {
-        val next = SampleData.MATCHDAY5.first { it.home == "MAR" }
-        hero(
-            label = getString(R.string.home_next_match), pill = getString(R.string.home_matchday, SampleData.NEXT_MATCHDAY),
-            meta = listOf(SampleData.MATCHDAY5_DATE, next.time.orEmpty(), SampleData.LEAGUE.venue, next.venue.orEmpty()),
-        )
-        nextButtons()
-    }
-
-    private fun nextButtons() {
+    /** Your team's next match, or the competition's. */
+    private fun nextMatch(c: CompetitionRec, d: HomeData) {
+        val upcoming = d.matches.filter { it.status == MatchRec.STATUS_SCHEDULED && it.homeTeamId != null && it.awayTeamId != null }
+            .sortedBy { it.kickoffAt ?: "~" }
+        val mine = upcoming.firstOrNull { it.homeTeamId in d.myTeams || it.awayTeamId in d.myTeams }
+        val next = mine ?: upcoming.firstOrNull()
+        if (next == null) {
+            b.hero.isVisible = false
+            return
+        }
+        val rounds = d.matches.maxOfOrNull { it.round } ?: next.round
+        hero(getString(if (mine != null) R.string.home_your_next_match else R.string.home_next_match), next, c, pill = roundName(c, next.round, rounds))
         b.primary.setText(R.string.home_match_details)
+        b.primary.setOnClickListener { startActivity(screen(MatchActivity::class).putExtra(Extras.ID, next.id)) }
         b.secondary.setText(R.string.home_remind_me)
         b.secondary.setIconResource(R.drawable.ic_notifications)
+        b.secondary.setOnClickListener {
+            lifecycleScope.launch {
+                when (val outcome = graph.competitions.follow(c.id)) {
+                    is Outcome.Ok -> b.root.showMessage(getString(R.string.home_reminder_set))
+                    is Outcome.Failed -> b.root.showMessage(outcome.failure.message(this@HomeActivity))
+                }
+            }
+        }
     }
 
-    private fun hero(
-        label: String,
-        meta: List<String>,
-        pill: String? = null,
-        live: String? = null,
-        mid: String = getString(R.string.home_vs),
-        midIsScore: Boolean = false,
-        home: String = "MAR",
-        away: String = "RAW",
-        awayName: String = SampleData.teamName(away),
-    ) {
+    private fun hero(label: String, match: MatchRec, c: CompetitionRec, pill: String? = null, liveMinute: String? = null) {
+        b.hero.isVisible = true
         b.heroLabel.text = label
         b.pill.isVisible = pill != null
         b.pill.text = pill
-        b.livePill.isVisible = live != null
-        if (live != null) b.livePill.status(StatusKind.LIVE, live)
-        b.homeCode.text = home
-        b.homeName.text = SampleData.teamName(home)
-        b.awayCode.text = away
-        b.awayName.text = awayName
-        b.mid.isVisible = !midIsScore
-        b.score.isVisible = midIsScore
-        if (midIsScore) b.score.text = mid else b.mid.text = mid
-        b.meta.text = keepTogether(meta.joinToString(", "))
+        b.livePill.isVisible = liveMinute != null
+        if (liveMinute != null) b.livePill.status(StatusKind.LIVE, getString(R.string.home_live, liveMinute))
+        b.homeCode.text = Teams.code(match.homeTeamId)
+        b.homeName.text = Teams.name(match.homeTeamId)
+        b.awayCode.text = Teams.code(match.awayTeamId)
+        b.awayName.text = Teams.name(match.awayTeamId)
+        val scored = match.isLive || match.isFinished
+        b.mid.isVisible = !scored
+        b.score.isVisible = scored
+        if (scored) b.score.text = "${match.homeScore}–${match.awayScore}" else b.mid.setText(R.string.home_vs)
+        b.meta.text = listOfNotNull(Dates.dayTime(match.kickoffAt), match.venue ?: c.venue).joinToString(", ")
     }
 
-    private fun table() {
-        section(b.tableSection, b.tableHead.title, R.string.home_table)
+    private fun table(c: CompetitionRec, d: HomeData) {
+        if (!c.isLeague) return
+        val teams = d.entries.filter { it.status == EntryRec.STATUS_APPROVED }.map { it.teamId }
+        if (teams.isEmpty()) return
+        val table = Standings.table(d.matches, teams, PointsRules(c.pointsWin, c.pointsDraw, c.pointsLoss), Teams::name)
+        section(b.tableSection, b.tableHead.title, getString(R.string.home_table))
         b.table.showRows(
-            TableAdapter(SampleData.TABLE.take(4), short = true, highlight = "MAR", playoffAfter = 4, onClick = { go(StandingsActivity::class, StandingsVersion.TABLE) }),
+            TableAdapter(
+                table.take(4).mapIndexed { i, r -> r.row(i + 1) }, short = true,
+                highlight = table.firstOrNull { it.teamId in d.myTeams }?.teamId,
+                playoffAfter = c.playoffTeams.takeIf { it > 0 },
+                onClick = { go(StandingsActivity::class) },
+            ),
         )
     }
 
-    private fun results(count: Int) {
-        section(b.resultsSection, b.resultsHead.title, R.string.home_latest_results)
-        b.results.showRows(ResultRowAdapter(SampleData.MATCHDAY4.take(count), ::openResult))
+    private fun results(c: CompetitionRec, d: HomeData) {
+        val latest = d.matches.filter { it.isFinished }.sortedByDescending { it.kickoffAt ?: "" }.take(2)
+        if (latest.isEmpty()) return
+        section(b.resultsSection, b.resultsHead.title, getString(R.string.home_latest_results))
+        b.results.showRows(ResultRowAdapter(latest.map { it.row(c) }) { openMatch(it.home, it.away, latest) })
     }
 
-    private fun section(section: View, title: android.widget.TextView, text: Int) = section(section, title, getString(text))
+    private fun openMatch(home: String, away: String, among: List<MatchRec>) {
+        among.firstOrNull { it.homeTeamId == home && it.awayTeamId == away }?.let {
+            startActivity(screen(MatchActivity::class).putExtra(Extras.ID, it.id))
+        }
+    }
 
-    private fun section(section: View, title: android.widget.TextView, text: String) {
+    private fun section(section: View, title: TextView, text: String) {
         section.isVisible = true
         title.text = text
     }
@@ -291,9 +329,5 @@ class HomeActivity : LeagueXActivity() {
     companion object {
         /** Extras.SHEET value that opens 09 Switch league over Home. */
         const val SHEET_SWITCH_LEAGUE = "switch_league"
-
-        /** The Capital Futsal Cup final. */
-        private const val FINAL_DATE = "Sat 29 Nov"
-
     }
 }

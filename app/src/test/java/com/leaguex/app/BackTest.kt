@@ -9,7 +9,6 @@ import com.leaguex.app.FlowHarness.open
 import com.leaguex.app.FlowHarness.sheet
 import com.leaguex.app.FlowHarness.tap
 import com.leaguex.app.home.HomeActivity
-import com.leaguex.app.home.HomeVersion
 import com.leaguex.app.league.MatchActivity
 import com.leaguex.app.news.SearchActivity
 import com.leaguex.app.news.TeamsActivity
@@ -27,7 +26,7 @@ class BackTest {
     /** A tab opened from Home sits right above it, so back closes the tab and the same Home shows again. */
     @Test
     fun backFromATabGoesHome() {
-        val home = open(HomeActivity::class, HomeVersion.TOURNAMENT)
+        val home = open(HomeActivity::class)
         home.tap("Teams")
         val teams = next(TeamsActivity::class) as ComponentActivity
         teams.onBackPressedDispatcher.onBackPressed()

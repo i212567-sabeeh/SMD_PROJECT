@@ -16,6 +16,15 @@ object Extras {
     /** True when the screen opens with its menu showing. */
     const val MENU = "menu"
 
+    /** The id of the competition, team, match, player or announcement a screen shows. */
+    const val ID = "id"
+
+    /** A second id a screen needs, such as the competition a team page was opened from. */
+    const val PARENT = "parent"
+
+    /** A team invite code typed into Join a team, for Team invite. */
+    const val CODE = "code"
+
     /** The email address an account screen is about (Confirm email, Reset password, Forgot password). */
     const val EMAIL = "email"
 

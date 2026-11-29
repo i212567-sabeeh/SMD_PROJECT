@@ -1,0 +1,67 @@
+package com.leaguex.app
+
+import android.widget.Button
+import android.widget.EditText
+import androidx.core.view.isVisible
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.leaguex.app.FlowHarness.open
+import com.leaguex.app.captains.RegisterTeamActivity
+import com.leaguex.app.domain.CompetitionDraft
+import com.leaguex.app.domain.TeamDraft
+import com.leaguex.app.home.HomeActivity
+import com.leaguex.app.league.MatchesActivity
+import com.leaguex.app.league.StandingsActivity
+import com.leaguex.app.news.TeamsActivity
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** EmptyTabsTest and RegisterTeamTest: screens drawn from the phone's copy and the fake backend. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w412dp-h917dp-xxhdpi")
+class LeagueScreensTest {
+
+    private val app: LeagueXApp get() = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun signIn() {
+        app.graph.fakes.auth.signedInAs = "me"
+        app.graph.fakes.league.me = "me"
+    }
+
+    /** Someone who follows nothing sees each tab's empty state, with a way forward, and nothing crashes (Review Focus 3). */
+    @Test
+    fun emptyTabs() {
+        val home = open(HomeActivity::class)
+        assertTrue("Home welcomes", TestViews.waitFor { home.findViewById<android.view.View>(R.id.welcome).isVisible })
+        val matches = open(MatchesActivity::class)
+        assertTrue("Matches is empty", TestViews.waitFor { matches.findViewById<android.view.View>(R.id.emptyArea).isVisible })
+        val standings = open(StandingsActivity::class)
+        assertTrue("Standings says so", TestViews.waitFor { TestViews.textOf(standings.window.decorView).contains(app.getString(R.string.standings_empty_title)) })
+        val teams = open(TeamsActivity::class)
+        assertTrue("Teams says so", TestViews.waitFor { TestViews.textOf(teams.window.decorView).contains(app.getString(R.string.teams_empty_title)) })
+    }
+
+    /** A captain enters their team with a join code, and the request waits for the organizer. */
+    @Test
+    fun registeringATeamWaitsForApproval() {
+        val league = app.graph.fakes.league
+        val competition = runBlocking {
+            league.me = "organizer"
+            league.createCompetition(CompetitionDraft(name = "Islamabad Futsal League").columns()).also { league.me = "me" }
+        }
+        runBlocking { app.graph.teams.createTeam(TeamDraft("Margalla Strikers", "MAR", "#1F3FD1")) }
+        val screen = open(RegisterTeamActivity::class)
+        assertTrue("the captain's team is offered", TestViews.waitFor { TestViews.textOf(screen.window.decorView).contains("Margalla Strikers") })
+        screen.findViewById<EditText>(R.id.joinCode).setText(league.joinCodes.getValue(competition.id))
+        screen.findViewById<Button>(R.id.send).performClick()
+        TestViews.waitFor { TestViews.textOf(screen.window.decorView).contains(app.getString(R.string.register_sent_title_plain)) }
+        val shown = TestViews.textOf(screen.window.decorView)
+        assertTrue(shown, shown.contains(app.getString(R.string.register_sent_title_plain)))
+        assertTrue(shown, shown.contains("Islamabad Futsal League"))
+    }
+}

@@ -6,7 +6,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.leaguex.app.R
-import com.leaguex.app.data.SampleData
+import com.leaguex.app.kit.Teams
 import com.leaguex.app.data.TableRow
 import com.leaguex.app.databinding.ItemTableHeadBinding
 import com.leaguex.app.databinding.ItemTableRowBinding
@@ -47,7 +47,7 @@ class TableAdapter(
         val b = (holder as BindingHolder<ItemTableRowBinding>).binding
         b.pos.text = r.pos.toString()
         b.crest.crest(r.code)
-        b.teamName.text = SampleData.teamName(r.code)
+        b.teamName.text = Teams.name(r.code)
         b.p.text = r.p.toString()
         b.w.text = r.w.toString()
         b.d.text = r.d.toString()

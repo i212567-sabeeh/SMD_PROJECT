@@ -4,7 +4,6 @@ import android.view.LayoutInflater
 import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import androidx.core.view.isVisible
-import com.leaguex.app.data.SampleData
 import com.leaguex.app.data.SquadPlayer
 import com.leaguex.app.databinding.IncludeInfoCardBinding
 import com.leaguex.app.databinding.IncludeLineupsBinding
@@ -32,9 +31,9 @@ fun IncludeInfoCardBinding.bind(@DrawableRes icon: Int, title: CharSequence, met
 /** Both teams' line-ups side by side (14 Match page): each team's crest and name, then its players' numbers and names. */
 fun IncludeLineupsBinding.bind(home: String, homePlayers: List<SquadPlayer>, away: String, awayPlayers: List<SquadPlayer>) {
     homeCrest.crest(home)
-    homeName.text = SampleData.teamName(home)
+    homeName.text = Teams.name(home)
     awayCrest.crest(away)
-    awayName.text = SampleData.teamName(away)
+    awayName.text = Teams.name(away)
     fill(this.home, homePlayers)
     fill(this.away, awayPlayers)
 }
