@@ -69,7 +69,7 @@ try {
   const competition = created.json?.[0];
   made.competition = competition?.id;
   const code = (await rows(organizer, `competition_codes?competition_id=eq.${competition?.id}`))[0]?.join_code ?? "";
-  check("join code", created.status === 201 && /^[A-Z]{1,3}-[A-Z2-9]{4}$/.test(code), `${created.status} ${code} ${JSON.stringify(created.json)}`);
+  check("join code", created.status === 201 && /^[A-Z]{1,3}-[A-HJ-NP-Z2-9]{6}$/.test(code), `${created.status} ${code} ${JSON.stringify(created.json)}`);
 
   // 2. A player can't rename someone else's competition.
   await rest(player, "PATCH", `competitions?id=eq.${competition.id}`, { name: "Hacked" });
