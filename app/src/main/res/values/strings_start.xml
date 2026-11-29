@@ -5,7 +5,6 @@
     <string name="start_tagline">Leagues and tournaments, from kick-off to the table.</string>
 
     <string name="start_next_match">Your next match</string>
-    <string name="start_matchday">Matchday %1$d</string>
     <string name="start_vs">vs</string>
     <string name="start_welcome_title">Your league, every matchday</string>
     <string name="start_welcome_body">Fixtures, live scores, tables and stats for local football and futsal.</string>
@@ -78,4 +77,10 @@
         <item>Karachi</item>
         <item>Peshawar</item>
     </string-array>
+
+    <!-- Welcome's illustration of a match card. -->
+    <string name="start_example_matchday">Matchday 5</string>
+    <string name="start_example_home">MAR</string>
+    <string name="start_example_away">RAW</string>
+    <string name="start_example_when">Sat, 7:00 pm, Court 2</string>
 </resources>

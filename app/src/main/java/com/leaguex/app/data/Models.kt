@@ -1,19 +1,5 @@
 package com.leaguex.app.data
 
-/** A team, by its three-letter code (data.js TEAMS). [inkText] teams have a light colour, so their crest text is ink. */
-data class Team(val code: String, val name: String, val captain: String, val inkText: Boolean = false)
-
-/** A league or tournament (data.js LEAGUE, CUP, WINTER). Fields a competition doesn't have are blank. */
-data class Competition(
-    val name: String,
-    val code: String,
-    val season: String = "",
-    val place: String = "",
-    val venue: String = "",
-    val organizer: String = "",
-    val starts: String = "",
-)
-
 /** One line of the league table. [gd] is the goal difference, negative when a team has conceded more. */
 data class TableRow(val pos: Int, val code: String, val p: Int, val w: Int, val d: Int, val l: Int, val gd: Int, val pts: Int)
 
@@ -54,14 +40,3 @@ data class MatchEvent(
 /** A squad member: shirt number, name and position. */
 data class SquadPlayer(val number: Int, val name: String, val position: String)
 
-/** A person using the app, as the Figma shows them signed in. */
-data class Person(
-    val name: String,
-    val email: String,
-    val team: String,
-    val number: Int,
-    val position: String,
-    val province: String,
-    val city: String,
-    val phone: String = "",
-)

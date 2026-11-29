@@ -7,10 +7,8 @@
     <string name="profile_organizer_line">Organizer, %1$s</string>
     <string name="profile_assists">assists</string>
     <string name="profile_my_teams">My teams</string>
-    <string name="profile_history_line">%1$s, %2$s</string>
     <string name="profile_one_assist">1 assist</string>
     <string name="profile_assists_count">%1$d assists</string>
-    <string name="profile_one_goal">1 goal</string>
     <string name="profile_you_run">Leagues and tournaments you run</string>
     <string name="profile_create">Create a league or tournament</string>
     <string name="profile_following">Following</string>
@@ -25,7 +23,6 @@
     <string name="photo_take">Take photo</string>
     <string name="photo_gallery">Choose from gallery</string>
     <string name="photo_remove">Remove photo</string>
-    <string name="photo_uploading">Uploading photo… %1$d%%</string>
     <string name="photo_cancel">Cancel</string>
 
     <string name="join_title">Join a team</string>
@@ -36,7 +33,6 @@
 
     <string name="invite_title">Team invite</string>
     <string name="invite_headline">%1$s invited you to %2$s</string>
-    <string name="invite_body">%1$d players, %2$s. You\'ll see the team\'s matches and your own stats.</string>
     <string name="invite_accept">Accept</string>
     <string name="invite_decline">Decline</string>
     <string name="invite_cd_close">Close</string>
@@ -50,4 +46,6 @@
     <string name="banner_saved">Banner saved</string>
     <string name="logo_title">Team logo</string>
     <string name="banner_title">League banner</string>
+    <string name="profile_no_city">Pakistan</string>
+    <string name="profile_league">League</string>
 </resources>

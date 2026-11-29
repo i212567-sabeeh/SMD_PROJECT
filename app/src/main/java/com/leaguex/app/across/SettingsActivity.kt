@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
-import com.leaguex.app.data.SampleData
 import com.leaguex.app.databinding.ActivitySettingsBinding
 import com.leaguex.app.kit.bind
 import com.leaguex.app.players.EditProfileActivity
@@ -28,7 +27,11 @@ class SettingsActivity : LeagueXActivity() {
         b.top.title.setText(R.string.settings_title)
         backOn(b.top.back)
 
-        b.account.bind(R.drawable.ic_person, R.string.settings_account, SampleData.ME.email) { go(EditProfileActivity::class) }
+        val me = graph.auth.userId.orEmpty()
+        graph.profiles.observeContacts(me).show { contacts ->
+            b.account.bind(R.drawable.ic_person, R.string.settings_account, contacts?.email.orEmpty()) { go(EditProfileActivity::class) }
+        }
+        refresh({ graph.profiles.refreshContacts(me) })
         b.notifications.bind(R.drawable.ic_notifications, R.string.settings_notifications, getString(R.string.settings_notifications_value)) {
             go(NotificationSettingsActivity::class)
         }

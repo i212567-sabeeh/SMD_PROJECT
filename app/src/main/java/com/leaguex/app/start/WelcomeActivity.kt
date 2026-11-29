@@ -3,7 +3,6 @@ package com.leaguex.app.start
 import android.os.Bundle
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
-import com.leaguex.app.data.SampleData
 import com.leaguex.app.databinding.ActivityWelcomeBinding
 import com.leaguex.app.kit.crest
 import com.leaguex.app.kit.rows.TableAdapter
@@ -18,17 +17,27 @@ class WelcomeActivity : LeagueXActivity() {
         setContentView(binding.root)
         fitSystemBars(top = binding.root, bottom = binding.footer)
 
-        val next = SampleData.MATCHDAY5.first { it.home == "MAR" }
-        binding.matchday.text = getString(R.string.start_matchday, SampleData.NEXT_MATCHDAY)
-        binding.homeCrest.crest(next.home)
-        binding.homeCode.text = next.home
-        binding.awayCode.text = next.away
-        binding.awayCrest.crest(next.away)
-        binding.`when`.text = listOf(SampleData.MATCHDAY5_DATE, next.time, next.venue).joinToString(", ")
-        binding.table.showRows(TableAdapter(SampleData.TABLE.take(2), short = true, highlight = "MAR", head = false))
+        // An illustration of a match card: two example crests and a kick-off, so a newcomer sees what the app is for.
+        binding.matchday.setText(R.string.start_example_matchday)
+        example(binding.homeCrest, binding.homeCode, getString(R.string.start_example_home), EXAMPLE_HOME_COLOUR)
+        example(binding.awayCrest, binding.awayCode, getString(R.string.start_example_away), EXAMPLE_AWAY_COLOUR)
+        binding.`when`.setText(R.string.start_example_when)
+        binding.table.visibility = android.view.View.GONE
         binding.hero.clipToOutline = true
 
         binding.createAccount.setOnClickListener { go(SignUpActivity::class) }
         binding.logIn.setOnClickListener { go(LogInActivity::class) }
+    }
+
+    private fun example(crest: android.widget.TextView, code: android.widget.TextView, short: String, colour: Int) {
+        crest.text = short
+        crest.backgroundTintList = android.content.res.ColorStateList.valueOf(colour)
+        crest.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_blue))
+        code.text = short
+    }
+
+    private companion object {
+        val EXAMPLE_HOME_COLOUR = android.graphics.Color.parseColor("#1F3FD1")
+        val EXAMPLE_AWAY_COLOUR = android.graphics.Color.parseColor("#C2410C")
     }
 }

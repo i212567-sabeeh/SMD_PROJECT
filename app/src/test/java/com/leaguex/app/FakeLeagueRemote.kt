@@ -209,6 +209,11 @@ class FakeLeagueRemote : LeagueRemote {
 
     override suspend fun deleteEvent(id: String) = check().let { events.remove(id); Unit }
 
+    override suspend fun eventsOfPlayer(playerId: String) =
+        check().let { events.values.filter { it.playerId == playerId || it.assistId == playerId || it.playerOnId == playerId } }
+    override suspend fun lineupsOfPlayer(playerId: String) = check().let { lineups.filter { it.playerId == playerId } }
+    override suspend fun matchesByIds(ids: List<String>) = check().let { ids.mapNotNull { matches[it] } }
+
     override suspend fun announcements(competitionId: String) = check().let { announcements.filter { it.competitionId == competitionId } }
 
     override suspend fun postAnnouncement(row: JsonObject): AnnouncementRec {

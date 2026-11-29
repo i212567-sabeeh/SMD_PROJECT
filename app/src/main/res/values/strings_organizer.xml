@@ -34,12 +34,8 @@
     <string name="rules_top_4">Top 4</string>
     <string name="rules_top_8">Top 8</string>
     <string name="rules_match_length">Match length</string>
-    <string name="rules_extra_time">Extra time</string>
-    <string name="rules_extra_time_body">Played when a match ends level.</string>
     <string name="rules_extra_time_length">Extra time length</string>
     <string name="rules_penalties">Still level after extra time? It goes to penalties.</string>
-    <string name="rules_third_place">Third-place match</string>
-    <string name="rules_third_place_body">The losing semi-finalists play for third.</string>
     <string-array name="match_lengths">
         <item>2 halves of 20 minutes</item>
         <item>2 halves of 25 minutes</item>
@@ -52,15 +48,12 @@
 
     <string name="review_edit">Edit</string>
     <string name="review_publish">Publish league</string>
-    <string name="review_publish_tournament">Publish tournament</string>
 
     <string name="published_live">%1$s is live</string>
     <string name="published_body">Send this code to captains so they can register their teams.</string>
     <string name="published_copy">Copy code</string>
     <string name="published_share">Share</string>
     <string name="published_dashboard">Go to dashboard</string>
-    <!-- A published tournament's next job is its draw (40). -->
-    <string name="published_draw">Make the draw</string>
 
     <string name="dashboard_title">Organizer dashboard</string>
     <string name="dashboard_synced">Synced</string>
@@ -78,8 +71,6 @@
     <string name="edit_match_date">Date</string>
     <string name="edit_match_time">Time</string>
     <string name="edit_match_court">Court</string>
-    <string name="edit_match_notify">Notify both teams</string>
-    <string name="edit_match_notify_body">Players and followers get a push notification.</string>
     <string name="edit_match_save">Save changes</string>
     <string-array name="courts">
         <item>Court 1</item>
@@ -87,7 +78,6 @@
     </string-array>
 
     <string name="requests_title">Team requests</string>
-    <string name="requests_about">%1$s, starts %2$s</string>
     <string name="requests_meta">Captain: %1$s, sent %2$s</string>
     <string name="requests_decline">Decline</string>
     <string name="requests_approve">Approve</string>
@@ -106,20 +96,7 @@
     <string name="fixtures_matchdays">%1$d matchdays</string>
     <string name="fixtures_publish">Publish fixtures</string>
 
-    <string name="draw_title">Draw</string>
-    <string name="draw_about">%1$s, %2$d teams</string>
-    <string name="draw_random">Draw at random</string>
-    <string name="draw_by_hand">Place by hand</string>
-    <string name="draw_vs">vs</string>
-    <string name="draw_again">Draw again</string>
-    <string name="draw_confirm">Confirm draw</string>
 
-    <string name="playoffs_title">Start playoffs</string>
-    <string name="playoffs_note">League games are over. The top 4 go through to the playoffs.</string>
-    <string name="playoffs_final_table">Final table</string>
-    <string name="playoffs_semi">Semi-final %1$d</string>
-    <string name="playoffs_first_fourth">1st plays 4th</string>
-    <string name="playoffs_second_third">2nd plays 3rd</string>
 
     <string name="post_title">Post announcement</string>
     <string name="post_field_title">Title</string>

@@ -1,152 +1,75 @@
 # LeagueX
 
-The Android frontend of LeagueX, an app for running and following local football and futsal leagues and
-tournaments. It is built with XML layouts: all 80 screens of the Figma design, with the app's sample data. Nothing is
-sent to a server or saved yet, because this is the frontend only.
+An Android app for running and following local football and futsal leagues. Organizers create a league and make
+its fixtures. Captains register their teams and build squads. On match day the organizer records the match live,
+even with no signal. Everyone else follows the scores, the table, player stats, announcements and notifications.
 
-## Open and run it
+## What it does
 
-1. In Android Studio, open the folder this README is in. The project uses Android Gradle Plugin 9.4.1, Gradle 9.6,
-   compile SDK 37 and min SDK 24. Android Studio's own JDK is enough.
-2. Wait for the Gradle sync to finish.
-3. Pick a phone or a virtual device, and press **Run 'app'**.
+| Requirement | How LeagueX does it |
+|---|---|
+| Sign up and log in | Email and password through Supabase Auth. A 6-digit code confirms the email, and another resets a forgotten password. |
+| Lists and search boxes | Leagues, fixtures, results, tables, squads, announcements and notifications are lists. Search finds leagues, teams and players by name as you type, online or offline. |
+| Data stored on the phone | Everything the app loads is kept in a Room database, so every screen shows saved data straight away and with no connection. |
+| Upload when back online | Changes made offline wait in an outbox: goals, cards, substitutions, the match clock, line-ups, profile edits and a new profile photo. WorkManager uploads them, oldest first, as soon as there's a connection, even if the app is closed. **Sync status** shows what's waiting and lets you retry anything refused. |
+| Data stored in the cloud | Supabase: Postgres with row-level security on every table, plus Auth and Storage. |
+| Images over web APIs | Profile photos, team logos and league banners are shrunk on the phone, sent to Supabase Storage's web API with a POST, and shown with a GET of their public address. Coil keeps a copy, so pictures you've seen still show offline. |
+| Push notifications | The database writes each notification and sends it through an Edge Function to Firebase Cloud Messaging topics. Notifications cover goals, results, moved matches, announcements, entry requests and decisions, and invites. Followers also get a reminder in the hour before kick-off. |
 
-The app opens on **LeagueX screens**.
+## Run it
 
-## Reach every screen
+1. **Backend:** set up a Supabase project as [supabase/README.md](supabase/README.md) describes. That means
+   running the SQL, setting up the email templates and SMTP, and, for pushes, Firebase and the `push` function.
+2. **Keys:** put the project's address and publishable key in `local.properties`. Git ignores this file:
 
-The **LeagueX screens** list groups the 80 Figma frames under the Figma's nine sections. Tap a row to open that frame:
-the screen in the state the Figma draws, with its sheet or menu already open where the frame shows one.
+   ```properties
+   supabase.url=https://<project>.supabase.co
+   supabase.key=sb_publishable_…
+   ```
 
-- **Start the app** runs LeagueX from the splash screen, with real navigation between screens. Taps go where the
-  design's main flows go: following a league, setting up a league or tournament, recording a match, working offline,
-  registering a team and joining one.
-- **Style kit** shows the shared parts: colours, type, buttons, fields, chips, rows and cards.
+3. **Push (optional):** put the Firebase app's `google-services.json` in `app/`. Git ignores it too. Without it the
+   app builds and works, and notifications show only inside the app.
+4. **Android Studio:** open this folder, wait for the Gradle sync, pick a phone and press **Run 'app'**. The project
+   uses Android Gradle Plugin 9.4.1, Kotlin 2.4, compile SDK 37 and min SDK 24.
 
-## How it's built
-
-- **Language:** Kotlin, with XML layouts and view binding, and Material 3 components.
-- **Screens:** one activity per screen. A screen's other states, such as Home's six versions, are the same activity
-  opened with a different version.
-- **Layout files** (`app/src/main/res/layout`):
-  - `activity_*`: one per screen.
-  - `include_*`: shared parts.
-  - `item_*`: list rows.
-  - `sheet_*`: bottom sheets.
-
-  Each starts with a comment naming its Figma frame.
-- **Code packages** (`app/src/main/java/com/leaguex/app`):
-  - One package per area of the design: `start`, `home`, `league`, `news`, `players`, `captains`, `organizer`,
-    `matchday` and `across`.
-  - `kit`: binders for the shared parts.
-  - `data`: the sample data.
-  - `screens`: the screen list, with every frame registered in `screens/frames`.
+The app opens on the splash screen. It goes to Home when you're signed in, and to Welcome when you aren't.
 
 ## Tests
 
-`./gradlew :app:testDebugUnitTest` runs the tests on the JVM with Robolectric, with no emulator needed.
+- `./gradlew :app:testDebugUnitTest` runs 101 tests on the JVM with Robolectric, with no emulator needed.
+- `node supabase/tests/rules-check.mjs` (from this folder) signs in as three test accounts and checks the
+  database's access rules against the real project.
 
 | Test | What it checks |
 |---|---|
-| One `…FramesTest` per Figma section | Each frame is registered and shows every text the Figma frame shows. Its status bar and bottom bar match the Figma, and every tap on it is safe. |
-| `FlowsTest` | Walks the design's main flows by the labels people tap. |
-| `BackTest` | What the system back button does. |
-| `DarkModeTest` | The app keeps its light look when the phone is in dark mode. |
-| `RegistryTest` | The screen list is exactly the Figma's 80 frames, in order, and each one opens. |
-| `SmallPhoneTest` | Every frame on a 360 × 640 dp phone with text at 130%: no text is cut off and nothing runs off a screen that doesn't scroll. |
+| `SyncProcessorTest` | Uploads go oldest first. An event queued twice is stored once. A lost connection keeps everything for later. An expired session is refreshed and nothing is lost. A refusal marks only that change failed, and retrying puts it back. |
+| `RecordMatchTest`, `RecordMatchRestoreTest` | A goal recorded offline shows at once, waits to upload, and counts in the score. The clock and events survive the app being closed. |
+| `SyncStatusTest` | A refused upload says so, and tapping it retries. |
+| `ImageApiTest`, `PicturesTest` | The upload's address and headers, the public GET address, and shrinking photos without changing their shape. |
+| `SearchRepositoryTest` | Urdu names and any case are found. `%` and `_` are matched literally. Online results stay for offline. |
+| `AccountScreensTest`, `AuthRepositoryTest`, `ValidationTest` | Sign up, email codes, log in, password reset and form checks. |
+| `LeagueRepositoriesTest`, `LeagueScreensTest` | Creating a league, registering a team and joining one, the empty tabs, and search. |
+| `DomainTest` | Fixtures (round robin), the table with head-to-head, player stats, and the match clock. |
+| `AnnouncementRepositoryTest`, `NotificationsTest` | Posting announcements, and opening a notification. |
+| `TopicsTest`, `TopicSyncTest`, `PushServiceTest` | Push topic names, keeping subscriptions in step, and showing a push on its channel. |
+| `ProductionReadinessTest` | No sample data in the app, no hard-coded backend address, Splash is the launcher, and every screen opens with nothing saved. |
+| `BackStackTest`, `BackTest`, `DarkModeTest`, `RowsTest` | Navigation, the back button, the light look in dark mode, and list rows. |
 
-To compare with the Figma, run
-`./gradlew :app:testDebugUnitTest --tests com.leaguex.app.FrameShotsTest -Pshots=<section|all|kit>`. It draws each
-frame into `shots/`. Then `node tools/png.mjs vs <section>` puts each one beside its Figma export.
+## How it's built
 
-## Every Figma frame
+- **App:** Kotlin, XML layouts with view binding, and Material 3. There is one activity per screen, grouped by area
+  in `start`, `home`, `league`, `news`, `players`, `captains`, `organizer`, `matchday` and `across`.
+- **Data** (`app/src/main/java/com/leaguex/app/data`):
+  - `remote`: the Supabase calls.
+  - `local`: the Room database.
+  - `repo`: what screens use. Each repository shows the phone's copy and refreshes it from the backend.
+  - `sync`: the outbox, the uploader and the WorkManager worker.
+  - `images`: the Storage web API and photo shrinking.
+- **Rules** (`domain`): fixtures, standings and the match clock, all tested without Android.
+- **Push** (`push`): topics, the Firebase service and the notification channels.
+- **Backend** (`supabase`): the SQL migrations, the `push` Edge Function, the email templates and the rules check.
 
-| Figma frame | Activity | Version | Layout |
-|---|---|---|---|
-| 01 Splash | `SplashActivity` | STILL | `activity_splash.xml` |
-| 02 Welcome | `WelcomeActivity` | default | `activity_welcome.xml` |
-| 03 Sign up | `SignUpActivity` | default | `activity_sign_up.xml` |
-| 04 Log in | `LogInActivity` | default | `activity_log_in.xml` |
-| 05 Forgot password | `ForgotPasswordActivity` | FORM | `activity_forgot_password.xml` |
-| 05 Forgot password / Check your email | `ForgotPasswordActivity` | CHECK_EMAIL | `activity_forgot_password.xml` |
-| 06 Get started | `GetStartedActivity` | default | `activity_get_started.xml` |
-| 07 Set up your profile | `SetUpProfileActivity` | default | `activity_set_up_profile.xml` |
-| 08 Home / League | `HomeActivity` | LEAGUE | `activity_home.xml` |
-| 08 Home / Tournament | `HomeActivity` | TOURNAMENT | `activity_home.xml` |
-| 08 Home / Live match | `HomeActivity` | LIVE | `activity_home.xml` |
-| 08 Home / Nothing followed | `HomeActivity` | NOTHING | `activity_home.xml` |
-| 08 Home / Offline | `HomeActivity` | OFFLINE | `activity_home.xml` |
-| 08 Home / Organizer | `HomeActivity` | ORGANIZER | `activity_home.xml` |
-| 09 Switch league | `HomeActivity` | LEAGUE | `activity_home.xml`; sheet `sheet_switch_league.xml` |
-| 12 League page | `LeagueActivity` | default | `activity_league.xml` |
-| 13 Matches | `MatchesActivity` | default | `activity_matches.xml` |
-| 14 Match page / Before kick-off | `MatchActivity` | BEFORE | `activity_match.xml` |
-| 14 Match page / Live | `MatchActivity` | LIVE | `activity_match.xml` |
-| 14 Match page / Full time | `MatchActivity` | FULL_TIME | `activity_match.xml` |
-| 14 Match page / Won on penalties | `MatchActivity` | PENALTIES | `activity_match.xml` |
-| 14 Match page / Organizer | `MatchActivity` | ORGANIZER | `activity_match.xml` |
-| 15 Table | `StandingsActivity` | TABLE | `activity_standings.xml` |
-| 16 Bracket | `StandingsActivity` | BRACKET | `activity_standings.xml` |
-| 17 Stats | `StandingsActivity` | STATS | `activity_standings.xml` |
-| 10 Search | `SearchActivity` | default | `activity_search.xml` |
-| 11 Filters | `SearchActivity` | default | `activity_search.xml`; sheet `sheet_filters.xml` |
-| 18 Teams | `TeamsActivity` | default | `activity_teams.xml` |
-| 19 Team page | `TeamActivity` | DEFAULT | `activity_team.xml` |
-| 19 Team page / Captain | `TeamActivity` | CAPTAIN | `activity_team.xml` |
-| 20 Player page | `PlayerActivity` | default | `activity_player.xml` |
-| 21 Announcements | `AnnouncementsActivity` | default | `activity_announcements.xml` |
-| 22 Announcement detail | `AnnouncementActivity` | default | `activity_announcement.xml` |
-| 23 Notifications | `NotificationsActivity` | default | `activity_notifications.xml` |
-| 24 My profile | `ProfileActivity` | PLAYER | `activity_profile.xml` |
-| 24 My profile / Organizer | `ProfileActivity` | ORGANIZER | `activity_profile.xml` |
-| 25 Edit profile | `EditProfileActivity` | DEFAULT | `activity_edit_profile.xml` |
-| 25 Edit profile / Saved offline | `EditProfileActivity` | SAVED_OFFLINE | `activity_edit_profile.xml` |
-| 26 Join a team | `JoinTeamActivity` | default | `activity_join_team.xml` |
-| 27 Team invite | `TeamInviteActivity` | default | `activity_team_invite.xml` |
-| 28 Register a team | `RegisterTeamActivity` | DEFAULT | `activity_register_team.xml` |
-| 28 Register a team / Waiting for approval | `RegisterTeamActivity` | WAITING | `activity_register_team.xml` |
-| 29 Manage squad | `ManageSquadActivity` | default | `activity_manage_squad.xml`; menu `menu_squad_player.xml` |
-| 30 Add players | `AddPlayersActivity` | default | `activity_add_players.xml` |
-| 31 Edit team | `EditTeamActivity` | default | `activity_edit_team.xml` |
-| 32 Create / Type | `CreateTypeActivity` | default | `activity_create_type.xml` |
-| 33 Create / Details | `CreateDetailsActivity` | LEAGUE | `activity_create_details.xml` |
-| 34 Create / Rules, league | `CreateRulesActivity` | LEAGUE | `activity_create_rules.xml` |
-| 34 Create / Rules, tournament | `CreateRulesActivity` | TOURNAMENT | `activity_create_rules.xml` |
-| 35 Create / Review | `CreateReviewActivity` | LEAGUE | `activity_create_review.xml` |
-| 36 Published | `PublishedActivity` | default | `activity_published.xml` |
-| 37 Organizer dashboard | `DashboardActivity` | default | `activity_dashboard.xml` |
-| 38 Team requests | `TeamRequestsActivity` | default | `activity_team_requests.xml` |
-| 39 Generate fixtures | `FixturesActivity` | default | `activity_fixtures.xml` |
-| 40 Draw | `DrawActivity` | default | `activity_draw.xml` |
-| 41 Edit match | `DashboardActivity` | default | `activity_dashboard.xml`; sheet `sheet_edit_match.xml` |
-| 42 Start playoffs | `StartPlayoffsActivity` | default | `activity_start_playoffs.xml` |
-| 43 Post announcement | `PostAnnouncementActivity` | default | `activity_post_announcement.xml` |
-| 44 League settings | `LeagueSettingsActivity` | default | `activity_league_settings.xml` |
-| 45 Line-ups | `LineupsActivity` | default | `activity_lineups.xml` |
-| 46 Record match / First half | `RecordMatchActivity` | FIRST_HALF | `activity_record_match.xml` |
-| 46 Record match / Half time | `RecordMatchActivity` | HALF_TIME | `activity_record_match.xml` |
-| 46 Record match / Extra time | `RecordMatchActivity` | EXTRA_TIME | `activity_record_match.xml` |
-| 46 Record match / Offline | `RecordMatchActivity` | OFFLINE | `activity_record_match.xml` |
-| 47 Add goal | `RecordMatchActivity` | OFFLINE | `activity_record_match.xml`; sheet `sheet_add_goal.xml` |
-| 48 Add card | `RecordMatchActivity` | OFFLINE | `activity_record_match.xml`; sheet `sheet_add_card.xml` |
-| 49 Add substitution | `RecordMatchActivity` | OFFLINE | `activity_record_match.xml`; sheet `sheet_add_sub.xml` |
-| 50 Penalty shootout | `PenaltiesActivity` | default | `activity_penalties.xml` |
-| 51 Confirm full time | `ConfirmFullTimeActivity` | default | `activity_confirm_full_time.xml` |
-| 52 Sync status | `SyncStatusActivity` | WAITING | `activity_sync_status.xml` |
-| 53 Photo upload / Pick | `EditProfileActivity` | DEFAULT | `activity_edit_profile.xml`; sheet `sheet_photo.xml` |
-| 53 Photo upload / Uploading | `EditProfileActivity` | UPLOADING | `activity_edit_profile.xml` |
-| 54 Push notifications | `LockScreenActivity` | default | `activity_lock_screen.xml` |
-| 55 Settings | `SettingsActivity` | default | `activity_settings.xml` |
-| 56 Notification settings | `NotificationSettingsActivity` | default | `activity_notification_settings.xml` |
-| 57 Empty / No search results | `SearchActivity` | NO_RESULTS | `activity_search.xml` |
-| 57 Empty / No matches yet | `MatchesActivity` | NO_MATCHES | `activity_matches.xml` |
-| 57 Loading / Images | `TeamActivity` | LOADING | `activity_team.xml` |
-| 57 Error / No connection | `LeagueActivity` | NO_CONNECTION | `activity_league.xml` |
-| 57 Error / Upload failed | `SyncStatusActivity` | UPLOAD_FAILED | `activity_sync_status.xml` |
+## Not in this version
 
-## Licences
-
-- **Fonts:** Anton and Archivo, under the SIL Open Font License 1.1.
-- **Icons:** Material Symbols by Google, under the Apache License 2.0.
-
-The licence texts are in `licenses/`.
+- Knockout tournaments, playoffs and penalty shootouts. The design has them; the app offers leagues.
+- Search filters, such as city and position. Search is by name.

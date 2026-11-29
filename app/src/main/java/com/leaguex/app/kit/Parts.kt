@@ -9,7 +9,6 @@ import androidx.core.widget.TextViewCompat
 import com.google.android.material.textview.MaterialTextView
 import com.leaguex.app.R
 import com.leaguex.app.databinding.IncludeNavRowBinding
-import com.leaguex.app.databinding.IncludePairingBinding
 import com.leaguex.app.databinding.IncludePushCardBinding
 import com.leaguex.app.databinding.IncludeSettingLineBinding
 import com.leaguex.app.databinding.IncludeSummaryCardBinding
@@ -62,15 +61,6 @@ fun IncludeToggleRowBinding.bind(@DrawableRes icon: Int, @StringRes label: Int, 
     toggle.isChecked = on
     toggle.contentDescription = root.context.getString(label)
     root.setOnClickListener { toggle.toggle() }
-}
-
-/** A draw pairing: [label] ("QF1"), then teams [a] and [b] either side of "vs". */
-fun IncludePairingBinding.bind(label: CharSequence, a: String, b: String) {
-    this.label.text = label
-    crestA.crest(a)
-    codeA.text = a
-    codeB.text = b
-    crestB.crest(b)
 }
 
 /** A review card: the step's [title], its answers ([lines], the first in bold), and Edit, which runs [onEdit]. */

@@ -171,6 +171,9 @@ interface MatchDao {
     @Query("SELECT * FROM matches WHERE id = :id")
     fun observe(id: String): Flow<MatchRec?>
 
+    @Query("SELECT * FROM matches WHERE id IN (:ids) ORDER BY kickoffAt DESC")
+    fun observeMany(ids: List<String>): Flow<List<MatchRec>>
+
     @Query("SELECT * FROM matches WHERE id = :id")
     suspend fun get(id: String): MatchRec?
 
@@ -195,6 +198,9 @@ interface MatchDao {
 interface LineupDao {
     @Query("SELECT * FROM lineups WHERE matchId = :matchId")
     fun observe(matchId: String): Flow<List<LineupRec>>
+
+    @Query("SELECT * FROM lineups WHERE playerId = :playerId")
+    fun observeOfPlayer(playerId: String): Flow<List<LineupRec>>
 
     @Query("SELECT * FROM lineups WHERE matchId = :matchId")
     suspend fun of(matchId: String): List<LineupRec>

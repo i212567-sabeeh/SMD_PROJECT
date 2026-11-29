@@ -32,6 +32,8 @@ class CreateRulesActivity : LeagueXActivity() {
         b.draw.setText(draft.pointsDraw.toString())
         b.loss.setText(draft.pointsLoss.toString())
         b.playoffs.bind(R.string.rules_playoffs, R.string.rules_playoffs_body, on = draft.playoffTeams > 0)
+        // Playoffs come with knockouts, which aren't offered yet.
+        b.playoffs.root.visibility = android.view.View.GONE
         b.matchLength.setSimpleItems(HALVES.map { getString(R.string.rules_halves, it) }.toTypedArray())
         b.matchLength.setText(getString(R.string.rules_halves, draft.halfMinutes), false)
 
@@ -42,7 +44,7 @@ class CreateRulesActivity : LeagueXActivity() {
                 pointsWin = b.win.value.toIntOrNull() ?: -1,
                 pointsDraw = b.draw.value.toIntOrNull() ?: -1,
                 pointsLoss = b.loss.value.toIntOrNull() ?: -1,
-                playoffTeams = if (b.playoffs.toggle.isChecked) 4 else 0,
+                playoffTeams = 0,
                 halfMinutes = half,
             )
             val problems = updated.problems()

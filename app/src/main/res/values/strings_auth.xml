@@ -29,7 +29,6 @@
     <string name="new_password_body">Enter the code we sent to %1$s, then your new password.</string>
     <string name="new_password_new_password">New password</string>
     <string name="new_password_button">Save new password</string>
-    <string name="new_password_done">Your password is changed.</string>
 
     <!-- Busy buttons. -->
     <string name="auth_working">Please wait…</string>

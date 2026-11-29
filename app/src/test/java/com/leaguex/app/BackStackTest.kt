@@ -16,7 +16,6 @@ import com.leaguex.app.league.MatchesActivity
 import com.leaguex.app.league.StandingsActivity
 import com.leaguex.app.league.StandingsVersion
 import com.leaguex.app.matchday.LineupsActivity
-import com.leaguex.app.matchday.PenaltiesActivity
 import com.leaguex.app.matchday.RecordMatchActivity
 import com.leaguex.app.news.TeamsActivity
 import com.leaguex.app.organizer.CreateKind
@@ -129,17 +128,6 @@ class BackStackTest {
         assertTrue("Record match opens", TestViews.waitFor { lineups.isFinishing })
         started(RecordMatchActivity::class)
     }
-
-    @Test
-    fun aFinishedShootoutReportsBack() {
-        val shootout = open(PenaltiesActivity::class)
-        shootout.tap("Missed")
-        shootout.tap("Finish match")
-        assertEquals(Activity.RESULT_OK, shadowOf(shootout).resultCode)
-        assertTrue(shootout.isFinishing)
-    }
-
-    // Going back to an earlier step.
 
     @Test
     fun reviewsEditReturnsToTheStep() {

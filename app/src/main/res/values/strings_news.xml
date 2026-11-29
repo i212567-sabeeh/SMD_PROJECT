@@ -8,23 +8,8 @@
     <string name="search_tab_teams">Teams</string>
     <string name="search_tab_players">Players</string>
     <string name="search_more_filters">More filters</string>
-    <string name="search_players_count">%1$d players</string>
-    <string name="search_teams_count">%1$d teams</string>
-    <string name="search_leagues_count">%1$d league</string>
-    <string name="search_results_count">%1$d results</string>
-    <string name="search_player_meta">%1$s, %2$s</string>
-    <string name="search_no_results">No players match \'%1$s\'</string>
-    <string name="search_no_results_body">Check the spelling, or clear the filters to see everyone.</string>
-    <string name="search_clear_filters">Clear filters</string>
     <string name="search_cd_back">Back</string>
 
-    <string name="filters_title">Filters</string>
-    <string name="filters_position">Position</string>
-    <string name="filters_kind">League or tournament</string>
-    <string name="filters_leagues">Leagues</string>
-    <string name="filters_tournaments">Tournaments</string>
-    <string name="filters_clear">Clear</string>
-    <string name="filters_show">Show results</string>
 
     <string name="teams_title">Teams</string>
     <string name="teams_meta_short">Captain: %1$s</string>
@@ -37,12 +22,8 @@
     <string name="team_results">Results</string>
     <string name="team_manage_squad">Manage squad</string>
     <string name="team_edit">Edit team</string>
-    <string name="team_loading">Loading photos and logos…</string>
-    <string name="team_result_league">League</string>
-    <string name="team_result_cup_pens">Cup, pens</string>
 
     <string name="player_title">Player</string>
-    <string name="player_role">%1$s, #%2$d</string>
     <string name="player_played">played</string>
     <string name="player_goals">goals</string>
     <string name="player_assist">assist</string>

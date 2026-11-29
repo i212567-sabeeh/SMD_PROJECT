@@ -13,6 +13,7 @@ import com.leaguex.app.data.repo.NotificationRepository
 import com.leaguex.app.data.repo.CompetitionRepository
 import com.leaguex.app.data.repo.MatchRepository
 import com.leaguex.app.data.repo.PickedCompetition
+import com.leaguex.app.data.repo.PlayerRepository
 import com.leaguex.app.data.repo.ProfileRepository
 import com.leaguex.app.data.repo.SearchRepository
 import com.leaguex.app.data.repo.TeamRepository
@@ -51,6 +52,7 @@ class AppGraph(
     val teams: TeamRepository by lazy { TeamRepository(remotes.league, db, connectivity, auth) }
     val matches: MatchRepository by lazy { MatchRepository(remotes.league, db, connectivity, requestSync) }
     val search: SearchRepository by lazy { SearchRepository(remotes.league, db, connectivity) }
+    val players: PlayerRepository by lazy { PlayerRepository(remotes.league, remotes.profiles, db, connectivity) }
     val announcements: AnnouncementRepository by lazy { AnnouncementRepository(remotes.league, db, connectivity, auth) }
     val notifications: NotificationRepository by lazy { NotificationRepository(remotes.league, db, connectivity, auth) }
 

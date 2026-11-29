@@ -204,14 +204,6 @@
             android:screenOrientation="portrait"
             android:windowSoftInputMode="stateHidden|adjustResize" />
         <activity
-            android:name=".organizer.DrawActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".organizer.StartPlayoffsActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity
             android:name=".organizer.PostAnnouncementActivity"
             android:exported="false"
             android:screenOrientation="portrait"
@@ -229,10 +221,6 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="stateHidden|adjustResize" />
-        <activity
-            android:name=".matchday.PenaltiesActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
         <activity
             android:name=".matchday.ConfirmFullTimeActivity"
             android:exported="false"

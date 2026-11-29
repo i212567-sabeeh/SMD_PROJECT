@@ -14,10 +14,8 @@
     <string name="record_score">%1$d–%2$d</string>
     <string name="record_running">Running</string>
     <string name="record_paused">Paused</string>
-    <string name="record_first_half_added">1st half, added time</string>
     <string name="record_half_time">Half time</string>
     <string name="record_second_half">2nd half</string>
-    <string name="record_extra_first">Extra time, 1st half</string>
     <string name="record_pause">Pause</string>
     <string name="record_resume">Resume</string>
     <string name="record_end_half">End half</string>
@@ -47,15 +45,6 @@
     <string name="sub_save">Save substitution</string>
 
     <string name="shootout_title">Penalty shootout</string>
-    <string name="shootout_about">Semi-final, after extra time 2–2</string>
-    <string name="shootout_kicks">Kicks</string>
-    <!-- %2$s is the kick's ordinal, such as "5th". -->
-    <string name="shootout_next">%1$s, %2$s kick</string>
-    <string name="shootout_stakes">If they miss, %1$s win.</string>
-    <string name="shootout_stakes_score">If they score, %1$s win.</string>
-    <string name="shootout_scored">Scored</string>
-    <string name="shootout_missed">Missed</string>
-    <string name="shootout_undo">Undo last kick</string>
 
     <string name="confirm_title">Confirm full time</string>
     <!-- A scorer and the minute, such as "Zain Abbas 6'". -->

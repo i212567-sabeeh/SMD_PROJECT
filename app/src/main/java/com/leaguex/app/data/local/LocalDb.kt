@@ -57,9 +57,8 @@ abstract class LocalDb : RoomDatabase() {
 
     companion object {
         fun open(context: Context): LocalDb =
-            Room.databaseBuilder(context, LocalDb::class.java, "leaguex.db")
-                .fallbackToDestructiveMigration(dropAllTables = true)
-                .build()
+            // No destructive fallback: a later schema change needs a migration, so the outbox's unsent changes survive.
+            Room.databaseBuilder(context, LocalDb::class.java, "leaguex.db").build()
 
         /** A database that lives only in memory, for tests. */
         fun inMemory(context: Context): LocalDb =

@@ -70,6 +70,9 @@ interface LeagueRemote {
     suspend fun saveLineups(matchId: String, lineups: List<LineupRec>)
     suspend fun events(matchId: String): List<EventRec>
     suspend fun eventsOfCompetition(competitionId: String): List<EventRec>
+    suspend fun eventsOfPlayer(playerId: String): List<EventRec>
+    suspend fun lineupsOfPlayer(playerId: String): List<LineupRec>
+    suspend fun matchesByIds(ids: List<String>): List<MatchRec>
 
     /** Uploads an event; one the server already has is ignored, so an event never lands twice. */
     suspend fun insertEvent(event: EventRec)
@@ -218,6 +221,23 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
     override suspend fun updateMatch(id: String, columns: JsonObject) {
         table("matches").update(columns) { filter { eq("id", id) } }
     }
+
+    override suspend fun eventsOfPlayer(playerId: String): List<EventRec> =
+        table("match_events").select {
+            filter {
+                or {
+                    eq("player_id", playerId)
+                    eq("assist_id", playerId)
+                    eq("player_on_id", playerId)
+                }
+            }
+        }.decodeList()
+
+    override suspend fun lineupsOfPlayer(playerId: String): List<LineupRec> =
+        table("match_lineups").select { filter { eq("player_id", playerId) } }.decodeList()
+
+    override suspend fun matchesByIds(ids: List<String>): List<MatchRec> =
+        if (ids.isEmpty()) emptyList() else table("matches").select { filter { isIn("id", ids) } }.decodeList()
 
     override suspend fun lineups(matchId: String): List<LineupRec> =
         table("match_lineups").select { filter { eq("match_id", matchId) } }.decodeList()

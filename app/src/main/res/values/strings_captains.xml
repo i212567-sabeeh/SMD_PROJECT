@@ -9,9 +9,7 @@
     <string name="register_join_code">Join code</string>
     <string name="register_join_code_help">Ask the organizer for the code.</string>
     <string name="register_entering">You\'re entering</string>
-    <string name="register_entering_about">Knockout, starts %1$s, organized by %2$s</string>
     <string name="register_send">Send request</string>
-    <string name="register_sent_title">Request sent to %1$s</string>
     <string name="register_sent_body">We\'ll let you know when %1$s is approved for the %2$s.</string>
     <string name="register_sent_on">Sent %1$s</string>
     <string name="register_waiting">Waiting for approval</string>
@@ -28,7 +26,6 @@
 
     <string name="add_title">Add players</string>
     <string name="add_search_hint">Search by name</string>
-    <string name="add_no_team">%1$s, no team yet</string>
     <string name="add_share_title">Share invite link</string>
     <string name="add_share_body">Anyone with this code can ask to join %1$s.</string>
     <string name="add_share">Share link</string>
