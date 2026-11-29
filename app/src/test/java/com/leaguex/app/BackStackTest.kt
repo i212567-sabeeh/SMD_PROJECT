@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.leaguex.app.FlowHarness.drainStarted
 import com.leaguex.app.FlowHarness.open
 import com.leaguex.app.FlowHarness.sheet
 import com.leaguex.app.FlowHarness.tap
@@ -30,7 +31,7 @@ import com.leaguex.app.players.EditProfileVersion
 import com.leaguex.app.players.JoinTeamActivity
 import com.leaguex.app.players.ProfileActivity
 import com.leaguex.app.players.TeamInviteActivity
-import com.leaguex.app.screens.ScreenListActivity
+import com.leaguex.app.start.SplashActivity
 import com.leaguex.app.start.LogInActivity
 import com.leaguex.app.start.SignUpActivity
 import com.leaguex.app.start.WelcomeActivity
@@ -128,21 +129,21 @@ class BackStackTest {
     }
 
     /**
-     * Only a hand-over this app made counts: an Intent from outside, sent to the exported screen list with a forged
-     * one, opens nothing and closes nothing.
+     * Only a hand-over this app made counts: an Intent from outside, sent to the exported Splash with a forged one,
+     * never opens the forged screen.
      */
     @Test
     fun aForgedHandOverIsIgnored() {
         val forged = Intent(app, SettingsActivity::class.java)
         for (handOver in listOf<Any>(forged, "not-a-real-hand-over")) {
-            val intent = app.screen(ScreenListActivity::class)
+            val intent = app.screen(SplashActivity::class)
             when (handOver) {
                 is Intent -> intent.putExtra(Extras.THEN, handOver)
                 else -> intent.putExtra(Extras.THEN, handOver.toString())
             }
-            val list = open(intent)
-            assertNull("nothing opens for $handOver", shadowOf(app).nextStartedActivity)
-            assertFalse("the screen list stays for $handOver", list.isFinishing)
+            open(intent)
+            val started = drainStarted().mapNotNull { it.component?.className }
+            assertFalse("the forged screen never opens for $handOver: $started", SettingsActivity::class.java.name in started)
         }
     }
 

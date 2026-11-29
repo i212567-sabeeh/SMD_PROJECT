@@ -31,7 +31,7 @@ object FlowHarness {
         drainStarted()
         val cls = Class.forName(intent.component?.className ?: error("the Intent names no activity")).asSubclass(Activity::class.java)
         val activity = Robolectric.buildActivity(cls, intent).setup().get()
-        FrameHarness.idle()
+        TestViews.idle()
         return activity
     }
 
@@ -54,7 +54,7 @@ object FlowHarness {
         } ?: throw AssertionError("${javaClass.simpleName}: \"$label\" can't be tapped")
         if (!target.isEnabled) throw AssertionError("${javaClass.simpleName}: \"$label\" is disabled")
         target.performClick()
-        FrameHarness.idle()
+        TestViews.idle()
     }
 
     /**

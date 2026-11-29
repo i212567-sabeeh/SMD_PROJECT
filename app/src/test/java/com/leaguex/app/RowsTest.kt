@@ -25,7 +25,7 @@ import com.leaguex.app.kit.rows.TableAdapter
 import com.leaguex.app.kit.rows.TeamRow
 import com.leaguex.app.kit.rows.TeamRowAdapter
 import com.leaguex.app.kit.rows.showRows
-import com.leaguex.app.screens.StyleKitActivity
+import com.leaguex.app.start.WelcomeActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,30 +33,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 
-/** The sample data is data.js's, and every row adapter shows it the way ui.js's row functions do. */
+/** Every row adapter shows its data the way the design's rows do. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w412dp-h917dp-xxhdpi")
 class RowsTest {
-
-    @Test
-    fun sampleDataMatchesFigma() {
-        val table = SampleData.TABLE
-        assertEquals(8, table.size)
-        assertEquals("CAP", table.first().code)
-        assertEquals(12, table.first().pts)
-        assertEquals("KOH", table.last().code)
-        assertEquals(-8, table.last().gd)
-
-        val mar = SampleData.SQUADS.getValue("MAR")
-        assertEquals(9, mar.size)
-        assertEquals("Hassan Javed", mar.last().name)
-
-        assertEquals(8, SampleData.MAR_RAW.size)
-        assertEquals(EventType.PERIOD, SampleData.MAR_RAW[2].type)
-        assertEquals("Half time, 1–1", SampleData.MAR_RAW[2].player)
-
-        assertEquals(listOf("12'", "25'", "33'", "38'"), SampleData.CUP_SEMI.filter { it.type == EventType.GOAL }.map { it.minute })
-    }
 
     @Test
     fun rowsShowTheirData() {
@@ -75,14 +55,14 @@ class RowsTest {
         )
         for ((adapter, expected) in cases) {
             val text = shown(adapter)
-            for (e in expected) assertTrue("${adapter.javaClass.simpleName}: missing \"$e\" in \"$text\"", FrameHarness.normalize(e) in text)
+            for (e in expected) assertTrue("${adapter.javaClass.simpleName}: missing \"$e\" in \"$text\"", TestViews.normalize(e) in text)
         }
     }
 
     /** Names and titles in rows stay on one line and end in "…" (Review Focus 5). */
     @Test
     fun rowTitlesNeverWrap() {
-        val host = Robolectric.buildActivity(StyleKitActivity::class.java).setup().get()
+        val host = Robolectric.buildActivity(WelcomeActivity::class.java).setup().get()
         val parent = FrameLayout(host)
         for ((layout, ids) in NAME_VIEWS) {
             val row = host.layoutInflater.inflate(layout, parent, false)
@@ -120,14 +100,14 @@ class RowsTest {
     }
 
     /** What [adapter]'s rows show in a 412dp-wide list on a LeagueX-themed screen. */
-    private fun shown(adapter: RecyclerView.Adapter<*>): String = FrameHarness.textOf(laidOut(adapter))
+    private fun shown(adapter: RecyclerView.Adapter<*>): String = TestViews.textOf(laidOut(adapter))
 
     private fun laidOut(adapter: RecyclerView.Adapter<*>): RecyclerView {
-        val host = Robolectric.buildActivity(StyleKitActivity::class.java).setup().get()
+        val host = Robolectric.buildActivity(WelcomeActivity::class.java).setup().get()
         val list = RecyclerView(host)
         host.setContentView(FrameLayout(host).apply { addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) })
         list.showRows(adapter)
-        FrameHarness.idle()
+        TestViews.idle()
         list.measure(View.MeasureSpec.makeMeasureSpec(host.resources.displayMetrics.widthPixels, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         list.layout(0, 0, list.measuredWidth, list.measuredHeight)
         return list

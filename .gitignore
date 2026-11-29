@@ -13,3 +13,6 @@ local.properties
 node_modules
 # Rendered screenshots and comparison pages (FrameShotsTest, tools/compare.mjs)
 /shots
+# Backend secrets and per-machine files: the Firebase app config and the test accounts for supabase/tests.
+app/google-services.json
+supabase/tests/accounts.json

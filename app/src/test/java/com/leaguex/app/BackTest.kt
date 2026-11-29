@@ -31,7 +31,7 @@ class BackTest {
         home.tap("Teams")
         val teams = next(TeamsActivity::class) as ComponentActivity
         teams.onBackPressedDispatcher.onBackPressed()
-        FrameHarness.idle()
+        TestViews.idle()
         assertEquals("nothing new opens", emptyList<Any>(), drainStarted())
         assertTrue(teams.isFinishing)
         assertFalse("Home stays, still showing the cup", home.isFinishing)
@@ -41,7 +41,7 @@ class BackTest {
     fun backFromTheMatchPageClosesIt() {
         val match = open(MatchActivity::class) as ComponentActivity
         match.onBackPressedDispatcher.onBackPressed()
-        FrameHarness.idle()
+        TestViews.idle()
         assertEquals(emptyList<Any>(), drainStarted())
         assertTrue(match.isFinishing)
     }
@@ -51,7 +51,7 @@ class BackTest {
         val search = open(SearchActivity::class, sheet = SearchActivity.SHEET_FILTERS)
         val filters = sheet() as ComponentDialog
         filters.onBackPressedDispatcher.onBackPressed()
-        FrameHarness.idle()
+        TestViews.idle()
         assertNull("the sheet closes", sheet())
         assertFalse("Search stays", search.isFinishing)
     }

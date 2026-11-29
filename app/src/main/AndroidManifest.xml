@@ -2,7 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application
+        android:name=".LeagueXApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -10,9 +14,9 @@
         android:theme="@style/Theme.LeagueX"
         tools:targetApi="37">
 
-        <!-- LeagueX screens: the list of every Figma frame, and where the app opens. -->
+        <!-- Getting started (01–07). The app opens on the Splash, which goes to Home or Welcome. -->
         <activity
-            android:name=".screens.ScreenListActivity"
+            android:name=".start.SplashActivity"
             android:exported="true"
             android:screenOrientation="portrait">
             <intent-filter>
@@ -21,19 +25,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- The Figma's Style kit page, opened from the last row of the screen list. -->
-        <activity
-            android:name=".screens.StyleKitActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="stateHidden" />
-
-        <!-- Getting started (01–07). -->
-        <activity
-            android:name=".start.SplashActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
         <activity
             android:name=".start.WelcomeActivity"
             android:exported="false"

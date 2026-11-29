@@ -16,9 +16,6 @@ object Extras {
     /** True when the screen opens with its menu showing. */
     const val MENU = "menu"
 
-    /** Figma frame id the screen list opens straight away, for example "s08-home-league". */
-    const val OPEN = "open"
-
     /**
      * The one-time token of a flow's hand-over: the flow's first screen is brought back with it, which closes every
      * step above it, and then it opens the screen that LeagueXActivity.endFlow() kept for the token, and closes too.
