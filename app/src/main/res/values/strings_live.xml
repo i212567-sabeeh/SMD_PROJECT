@@ -121,4 +121,42 @@
     <string name="role_captain">You captain a team</string>
     <string name="role_player">You play</string>
     <string name="role_follower">Following</string>
+
+    <!-- Record match on real data: clock states, Sync status labels for each change, removing an event. -->
+    <string name="record_kick_off">Kick off</string>
+    <string name="record_not_started">Not started</string>
+    <string name="record_first_half">1st half</string>
+    <string name="record_full_time">Full time</string>
+    <string name="record_player">Player</string>
+    <string name="record_need_player">Pick a player</string>
+    <string name="record_own_goal">Own goal</string>
+    <string name="record_penalty">Penalty</string>
+    <!-- How Sync status describes a change: "MAR vs RAW, saved 7:46 pm". -->
+    <string name="record_saved">%1$s vs %2$s, saved %3$s</string>
+    <string name="record_label_lineups">Line-ups</string>
+    <string name="record_label_kick_off">Kick-off</string>
+    <string name="record_label_second_half">2nd half started</string>
+    <string name="record_label_half_time">Half time</string>
+    <string name="record_label_full_time">Full time</string>
+    <string name="record_label_paused">Clock paused</string>
+    <string name="record_label_resumed">Clock resumed</string>
+    <!-- A recorded event as Sync status lists it: "Goal: Zain Abbas 33'". -->
+    <string name="record_label_goal">Goal: %1$s %2$s</string>
+    <string name="record_label_yellow">Yellow card: %1$s %2$s</string>
+    <string name="record_label_red">Red card: %1$s %2$s</string>
+    <string name="record_label_sub">Substitution: %1$s %2$s</string>
+    <string name="record_label_removed">Event removed: %1$s</string>
+    <string name="record_remove_title">Remove this event?</string>
+    <string name="record_remove_body">Only for an event recorded by mistake. The score updates for everyone.</string>
+    <string name="record_remove">Remove</string>
+    <string name="record_removed">Event removed</string>
+    <string name="confirm_nothing_else">No cards or substitutions</string>
+    <plurals name="confirm_cards">
+        <item quantity="one">%1$d card</item>
+        <item quantity="other">%1$d cards</item>
+    </plurals>
+    <plurals name="confirm_subs">
+        <item quantity="one">%1$d substitution</item>
+        <item quantity="other">%1$d substitutions</item>
+    </plurals>
 </resources>

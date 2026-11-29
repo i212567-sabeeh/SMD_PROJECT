@@ -4,65 +4,114 @@ import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.textview.MaterialTextView
+import com.leaguex.app.Extras
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
-import com.leaguex.app.data.EventType
-import com.leaguex.app.data.MatchEvent
-import com.leaguex.app.data.SampleData
-import com.leaguex.app.data.Side
+import com.leaguex.app.data.rows.CompetitionRec
+import com.leaguex.app.data.rows.EventRec
+import com.leaguex.app.data.rows.MatchRec
+import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.databinding.ActivityConfirmFullTimeBinding
+import com.leaguex.app.domain.Period
+import com.leaguex.app.graph
+import com.leaguex.app.kit.Dates
+import com.leaguex.app.kit.Teams
+import com.leaguex.app.kit.clock
 import com.leaguex.app.kit.crest
+import com.leaguex.app.kit.minuteLabel
 import com.leaguex.app.league.MatchActivity
-import com.leaguex.app.league.MatchVersion
+import com.leaguex.app.screen
+import java.time.Instant
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+private data class FullTime(val match: MatchRec, val competition: CompetitionRec?, val events: List<EventRec>, val people: List<ProfileRec>)
 
 /**
- * 51 Confirm full time: the final score, each team's scorers, the cards and substitutions, and what finishing does.
- * Finish match answers RESULT_OK, so 46 Record match closes too, and opens the finished match page.
+ * 51 Confirm full time (Extras.ID is the match): the final score, each team's scorers, the cards and substitutions,
+ * and what finishing does. Finish match saves full time on the phone (it uploads like any other change), answers
+ * RESULT_OK so 46 Record match closes too, and opens the finished match page.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ConfirmFullTimeActivity : LeagueXActivity() {
+
+    private lateinit var b: ActivityConfirmFullTimeBinding
+    private val id: String by lazy { intent.getStringExtra(Extras.ID).orEmpty() }
+    private var shown: FullTime? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val b = ActivityConfirmFullTimeBinding.inflate(layoutInflater)
+        b = ActivityConfirmFullTimeBinding.inflate(layoutInflater)
         setContentView(b.root)
         fitSystemBars(top = b.root, bottom = b.footer)
         b.top.title.setText(R.string.confirm_title)
         backOn(b.top.back)
 
-        val goals = SampleData.MAR_RAW.filter { it.type == EventType.GOAL }
-        val home = goals.filter { it.side == Side.HOME }
-        val away = goals.filter { it.side == Side.AWAY }
-        b.homeCrest.crest(HOME)
-        b.awayCrest.crest(AWAY)
-        b.score.text = getString(R.string.record_score, home.size, away.size)
-        scorers(b.homeScorers, b.homeSmallCrest, b.homeName, HOME, home)
-        scorers(b.awayScorers, b.awaySmallCrest, b.awayName, AWAY, away)
+        val g = graph
+        g.matches.observe(id).flatMapLatest { m ->
+            if (m == null) return@flatMapLatest flowOf(null)
+            combine(g.competitions.observe(m.competitionId), g.matches.observeEvents(id)) { c, events -> FullTime(m, c, events, emptyList()) }
+                .flatMapLatest { f -> g.teams.observePeople(f.events.mapNotNull { it.playerId }.distinct()).map { f.copy(people = it) } }
+        }.show { f -> if (f != null) render(f) }
 
-        b.finish.setOnClickListener {
-            setResult(RESULT_OK)
-            go(MatchActivity::class, MatchVersion.FULL_TIME)
-            finish()
-        }
+        b.finish.setOnClickListener { finishMatch() }
         b.backToRecording.setOnClickListener { finish() }
     }
 
+    private fun render(f: FullTime) {
+        shown = f
+        val m = f.match
+        val names = f.people.associate { it.id to it.fullName }
+        val goals = f.events.filter { it.kind == EventRec.GOAL }
+        b.homeCrest.crest(m.homeTeamId)
+        b.awayCrest.crest(m.awayTeamId)
+        b.score.text = getString(R.string.record_score, m.homeScore, m.awayScore)
+        scorers(b.homeScorers, b.homeSmallCrest, b.homeName, m.homeTeamId, goals.filter { it.teamId == m.homeTeamId }, names)
+        scorers(b.awayScorers, b.awaySmallCrest, b.awayName, m.awayTeamId, goals.filter { it.teamId == m.awayTeamId }, names)
+        val cards = f.events.count { it.kind == EventRec.YELLOW || it.kind == EventRec.RED }
+        val subs = f.events.count { it.kind == EventRec.SUB }
+        b.summary.text = listOfNotNull(
+            cards.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.confirm_cards, it, it) },
+            subs.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.confirm_subs, it, it) },
+        ).joinToString(", ").ifEmpty { getString(R.string.confirm_nothing_else) }
+    }
+
     /** A team's column: its crest and name, then each scorer and minute ("Zain Abbas 6'"). */
-    private fun scorers(column: LinearLayout, crest: TextView, name: TextView, code: String, goals: List<MatchEvent>) {
-        crest.crest(code)
-        name.text = SampleData.teamName(code)
+    private fun scorers(column: LinearLayout, crest: TextView, name: TextView, team: String?, goals: List<EventRec>, names: Map<String, String>) {
+        crest.crest(team)
+        name.text = Teams.name(team)
+        // The column's first child is the team's heading; scorers come after it.
+        while (column.childCount > 1) column.removeViewAt(column.childCount - 1)
         for (goal in goals) {
             column.addView(
                 MaterialTextView(this).apply {
                     TextViewCompat.setTextAppearance(this, R.style.TextAppearance_LeagueX_Body_Medium)
-                    text = getString(R.string.confirm_scorer, goal.player, goal.minute)
+                    val who = names[goal.playerId] ?: getString(R.string.record_player)
+                    text = getString(R.string.confirm_scorer, who, goal.minuteLabel())
                 },
             )
         }
     }
 
-    private companion object {
-        const val HOME = "MAR"
-        const val AWAY = "RAW"
+    private fun finishMatch() {
+        val f = shown ?: return
+        val m = f.match
+        val half = f.competition?.halfMinutes ?: 20
+        val now = System.currentTimeMillis()
+        val ended = m.clock().let { if (it.period == Period.FULL_TIME) it else it.endPeriod(now, half).copy(period = Period.FULL_TIME, runningSince = null) }
+        val detail = getString(R.string.record_saved, Teams.code(m.homeTeamId), Teams.code(m.awayTeamId), Dates.time(Instant.now()))
+        b.finish.isEnabled = false
+        lifecycleScope.launch {
+            graph.matches.updateClock(m, ended, MatchRec.STATUS_FINISHED, getString(R.string.record_label_full_time), detail)
+            setResult(RESULT_OK)
+            startActivity(screen(MatchActivity::class).putExtra(Extras.ID, m.id))
+            finish()
+        }
     }
 }

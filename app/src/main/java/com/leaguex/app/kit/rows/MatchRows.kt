@@ -105,7 +105,11 @@ class ResultRowAdapter(
 }
 
 /** A match's timeline (ui.js eventRow): home events read left to right, away events mirrored on the right. */
-class EventAdapter(private val events: List<MatchEvent>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+class EventAdapter(
+    private val events: List<MatchEvent>,
+    /** Hears a tap on an event row, by its position in [events] (Record match uses it to remove a wrong event). */
+    private val onClick: ((Int) -> Unit)? = null,
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     override fun getItemCount() = events.size
 
@@ -152,6 +156,9 @@ class EventAdapter(private val events: List<MatchEvent>) : RecyclerView.Adapter<
         b.detail.isVisible = e.detail != null
         b.detail.gravity = if (away) Gravity.END else Gravity.START
         b.waiting.isVisible = e.waiting
+        val tap = onClick
+        if (tap != null) b.root.setOnClickListener { tap(holder.bindingAdapterPosition) } else b.root.setOnClickListener(null)
+        b.root.isClickable = tap != null
     }
 
     private companion object {

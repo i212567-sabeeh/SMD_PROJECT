@@ -18,7 +18,6 @@ import com.leaguex.app.league.StandingsVersion
 import com.leaguex.app.matchday.LineupsActivity
 import com.leaguex.app.matchday.PenaltiesActivity
 import com.leaguex.app.matchday.RecordMatchActivity
-import com.leaguex.app.matchday.RecordMatchVersion
 import com.leaguex.app.news.TeamsActivity
 import com.leaguex.app.organizer.CreateKind
 import com.leaguex.app.organizer.CreateReviewActivity
@@ -44,7 +43,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowPopupMenu
 
 /**
  * The screens a person passes through don't pile up: the bottom bar keeps one tab above Home, a finished flow closes
@@ -125,22 +123,16 @@ class BackStackTest {
 
     @Test
     fun startingTheMatchClosesLineUps() {
-        val lineups = open(LineupsActivity::class)
+        MatchDay.seed(app as LeagueXApp)
+        val lineups = open(app.screen(LineupsActivity::class).putExtra(Extras.ID, MatchDay.MATCH))
+        assertTrue("the squads load", TestViews.waitFor { TestViews.textOf(lineups.window.decorView).contains("Zain Abbas") })
         lineups.tap("Start match")
+        assertTrue("Record match opens", TestViews.waitFor { lineups.isFinishing })
         started(RecordMatchActivity::class)
-        assertTrue(lineups.isFinishing)
     }
 
     @Test
-    fun aFinishedShootoutClosesTheRecording() {
-        val recording = open(RecordMatchActivity::class, RecordMatchVersion.EXTRA_TIME)
-        recording.tap("More options")
-        val popup = ShadowPopupMenu.getLatestPopupMenu()
-        val penalties = (0 until popup.menu.size()).map { popup.menu.getItem(it) }.first { it.title == "Penalty shootout" }
-        shadowOf(popup).onMenuItemClickListener.onMenuItemClick(penalties)
-        val launched = shadowOf(recording).nextStartedActivityForResult
-        assertEquals(PenaltiesActivity::class.java.name, launched?.intent?.component?.className)
-        assertTrue("the shootout reports back to the recording", (launched?.requestCode ?: -1) >= 0)
+    fun aFinishedShootoutReportsBack() {
         val shootout = open(PenaltiesActivity::class)
         shootout.tap("Missed")
         shootout.tap("Finish match")

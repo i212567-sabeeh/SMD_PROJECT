@@ -20,6 +20,8 @@ import com.leaguex.app.data.rows.NotificationRec
 import com.leaguex.app.data.rows.PrefsRec
 import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.data.rows.TeamRec
+import com.leaguex.app.data.sync.OutboxDao
+import com.leaguex.app.data.sync.OutboxItem
 import kotlinx.serialization.json.Json
 
 /**
@@ -30,7 +32,7 @@ import kotlinx.serialization.json.Json
     entities = [
         ProfileRec::class, ContactRec::class, CompetitionRec::class, CodeRec::class, TeamRec::class, MemberRec::class,
         EntryRec::class, FollowRec::class, MatchRec::class, LineupRec::class, EventRec::class, AnnouncementRec::class,
-        NotificationRec::class, PrefsRec::class,
+        NotificationRec::class, PrefsRec::class, OutboxItem::class,
     ],
     version = 1,
     exportSchema = true,
@@ -51,6 +53,7 @@ abstract class LocalDb : RoomDatabase() {
     abstract fun announcements(): AnnouncementDao
     abstract fun notifications(): NotificationDao
     abstract fun prefs(): PrefsDao
+    abstract fun outbox(): OutboxDao
 
     companion object {
         fun open(context: Context): LocalDb =

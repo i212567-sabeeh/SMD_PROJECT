@@ -2,6 +2,7 @@ package com.leaguex.app.matchday
 
 import android.os.Bundle
 import androidx.core.view.isVisible
+import com.leaguex.app.Extras
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
 import com.leaguex.app.data.SampleData
@@ -35,7 +36,7 @@ class PenaltiesActivity : LeagueXActivity() {
         b.top.action.isVisible = true
         b.top.action.setIconResource(R.drawable.ic_more_vert)
         b.top.action.contentDescription = getString(R.string.kit_cd_more)
-        b.top.action.setOnClickListener { matchMenu(it) }
+        b.top.action.setOnClickListener { matchMenu(it, intent.getStringExtra(Extras.ID)) }
 
         b.homeCrest.crest(HOME)
         b.homeCode.text = HOME

@@ -56,7 +56,10 @@ fun EventRec.display(match: MatchRec, names: Map<String, String>, waiting: Boole
     val side = if (teamId != null && teamId == match.awayTeamId) Side.AWAY else Side.HOME
     fun name(id: String?) = id?.let { names[it] }?.ifBlank { null } ?: "Player"
     return when (kind) {
-        EventRec.GOAL -> MatchEvent(minuteLabel(), EventType.GOAL, side, name(playerId), assistId?.let { "Assist: ${name(it)}" }, waiting)
+        EventRec.GOAL -> MatchEvent(
+            minuteLabel(), EventType.GOAL, side, name(playerId),
+            listOfNotNull(note, assistId?.let { "Assist: ${name(it)}" }).joinToString(", ").ifEmpty { null }, waiting,
+        )
         EventRec.YELLOW -> MatchEvent(minuteLabel(), EventType.YELLOW, side, name(playerId), "Yellow card", waiting)
         EventRec.RED -> MatchEvent(minuteLabel(), EventType.RED, side, name(playerId), "Red card", waiting)
         EventRec.SUB -> MatchEvent(minuteLabel(), EventType.SUB, side, "${name(playerOnId)} on", "${name(playerId)} off", waiting)

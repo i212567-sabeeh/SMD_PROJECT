@@ -169,6 +169,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:id="@+id/summary"
                         android:text="@string/confirm_summary"
                         android:textAppearance="@style/TextAppearance.LeagueX.Body.Medium" />
                 </LinearLayout>
