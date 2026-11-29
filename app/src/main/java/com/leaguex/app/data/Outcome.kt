@@ -49,9 +49,20 @@ suspend fun <T> attempt(connectivity: Connectivity, block: suspend () -> T): Out
     }
 }
 
+/** A refusal from the backend by HTTP [status] (and Postgres [code]), for calls made without the Supabase client. */
+class BackendRefusal(val status: Int, val code: String? = null, message: String? = null) : Exception(message ?: "HTTP $status")
+
+/** The HTTP status an exception from the backend carries, if it carries one. */
+fun statusOf(e: Throwable): Int? = when (e) {
+    is BackendRefusal -> e.status
+    is RestException -> e.statusCode
+    else -> null
+}
+
 /** The [Failure] an exception from the backend amounts to. */
 fun classify(e: Throwable): Failure = when (e) {
     is HttpRequestException, is IOException -> Failure.OFFLINE
+    is BackendRefusal -> classifyStatus(e.status, e.code)
     is PostgrestRestException -> classifyStatus(e.statusCode, e.code)
     is RestException -> classifyStatus(e.statusCode, null)
     is NoSuchElementException -> Failure.NOT_FOUND

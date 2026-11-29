@@ -74,6 +74,11 @@ class FakeAuthRemote : AuthRemote {
         record("logOut")
         signedInAs = null
     }
+
+    var refreshes = 0
+    override suspend fun refreshSession() {
+        refreshes++
+    }
 }
 
 /** Profiles kept in memory. */

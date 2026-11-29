@@ -66,6 +66,13 @@ interface OutboxDao {
     @Query("DELETE FROM outbox WHERE kind = :kind AND matchId = :matchId AND state = 'pending'")
     suspend fun deleteSuperseded(kind: String, matchId: String)
 
+    /** Drops a waiting change of [kind] about [entityId] that a newer one replaces (a profile edited twice offline). */
+    @Query("DELETE FROM outbox WHERE kind = :kind AND entityId = :entityId AND state = 'pending'")
+    suspend fun deleteSupersededOf(kind: String, entityId: String)
+
+    @Query("SELECT COUNT(*) FROM outbox")
+    fun observeCount(): Flow<Int>
+
     @Query("DELETE FROM outbox WHERE kind = 'event_insert' AND entityId = :eventId")
     suspend fun deleteEventInsert(eventId: String): Int
 

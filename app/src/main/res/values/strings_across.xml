@@ -49,4 +49,26 @@
     <string name="notify_announcements">Announcements</string>
     <string name="notify_playoffs">Playoffs and draws</string>
     <string name="notify_note">These apply to every league and tournament you follow.</string>
+
+    <!-- Sync status on real data. -->
+    <plurals name="sync_uploading">
+        <item quantity="one">Uploading %1$d change</item>
+        <item quantity="other">Uploading %1$d changes</item>
+    </plurals>
+    <plurals name="sync_failed_count">
+        <item quantity="one">%1$d upload failed</item>
+        <item quantity="other">%1$d uploads failed</item>
+    </plurals>
+    <string name="sync_failed_body">The backend refused it. Tap the change to try again.</string>
+    <string name="sync_offline_body">They upload by themselves once the phone is back online.</string>
+    <string name="sync_online_body">This carries on in the background.</string>
+    <string name="sync_all_done">Everything is uploaded</string>
+    <string name="sync_all_done_body">Changes made with no signal wait here until they upload.</string>
+    <string name="sync_asked">Uploading now</string>
+    <string name="sync_when_online">They upload once the phone is back online</string>
+    <!-- Home's chip while changes wait to upload. -->
+    <plurals name="home_waiting">
+        <item quantity="one">%1$d waiting</item>
+        <item quantity="other">%1$d waiting</item>
+    </plurals>
 </resources>

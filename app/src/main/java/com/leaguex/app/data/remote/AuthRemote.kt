@@ -23,6 +23,9 @@ interface AuthRemote {
     suspend fun sendPasswordReset(email: String)
     suspend fun resetPassword(email: String, code: String, newPassword: String)
     suspend fun logOut()
+
+    /** Gets a fresh session when the saved one has expired. */
+    suspend fun refreshSession()
 }
 
 /** A refusal from the accounts server, by its error code (for example "invalid_credentials"). */
@@ -76,6 +79,10 @@ class SupabaseAuthRemote(private val client: () -> SupabaseClient) : AuthRemote 
         } catch (e: Exception) {
             auth.clearSession()
         }
+    }
+
+    override suspend fun refreshSession() {
+        auth.refreshCurrentSession()
     }
 
     /** Turns the accounts server's refusals into [AuthRemoteException]s carrying their error code. */

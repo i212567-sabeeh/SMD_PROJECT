@@ -78,6 +78,8 @@ class SyncItemAdapter(
         b.retry.setOnClickListener { onRetry?.invoke(s) }
         b.status.isVisible = !s.failed && s.status != null
         if (!s.failed && s.status != null) b.status.status(s.status, s.statusText.orEmpty())
-        b.root.isClickable = false
+        // A failed change is tried again from anywhere on its row, as "Tap to retry" says.
+        b.root.setOnClickListener(if (s.failed) android.view.View.OnClickListener { onRetry?.invoke(s) } else null)
+        b.root.isClickable = s.failed
     }
 }

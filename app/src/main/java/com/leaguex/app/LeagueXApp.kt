@@ -22,6 +22,10 @@ open class LeagueXApp : Application() {
         graph = createGraph()
         // Rows and cards draw a team from its id, so the team directory follows the phone's copy of the teams.
         scope.launch { graph.db.teams().observeAll().collect { teams -> Teams.current = teams.associateBy { it.id } } }
+        // Whatever was left waiting goes up as soon as there's a connection, the app's first and every time it returns.
+        scope.launch {
+            graph.connectivity.online.collect { online -> if (online && graph.db.outbox().pending().isNotEmpty()) graph.requestSync() }
+        }
     }
 
     protected open fun createGraph(): AppGraph = AppGraph.real(this)

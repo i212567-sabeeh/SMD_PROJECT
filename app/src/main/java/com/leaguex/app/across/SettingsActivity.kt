@@ -33,7 +33,7 @@ class SettingsActivity : LeagueXActivity() {
             go(NotificationSettingsActivity::class)
         }
         b.offlineStorage.bind(R.drawable.ic_download_for_offline, R.string.settings_offline, getString(R.string.settings_offline_value, SAVED_MB)) {
-            go(SyncStatusActivity::class, SyncStatusVersion.WAITING)
+            go(SyncStatusActivity::class)
         }
         // Help has no page in the Figma, so its row only shows where help will be.
         b.help.bind(R.drawable.ic_help, R.string.settings_help, "")

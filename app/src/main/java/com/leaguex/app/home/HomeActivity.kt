@@ -111,6 +111,22 @@ class HomeActivity : LeagueXActivity() {
                 }
             }
             .show { render(it) }
+        g.db.outbox().observeCount().show {
+            waiting = it
+            chip()
+        }
+    }
+
+    private var offline = false
+    private var waiting = 0
+
+    /** Synced, Offline, or how many changes wait to upload. */
+    private fun chip() {
+        when {
+            offline -> b.league.status.status(StatusKind.OFFLINE, getString(R.string.home_offline))
+            waiting > 0 -> b.league.status.status(StatusKind.WAITING, resources.getQuantityString(R.plurals.home_waiting, waiting, waiting))
+            else -> b.league.status.status(StatusKind.SYNCED_ON_BLUE, getString(R.string.home_synced))
+        }
     }
 
     override fun onStart() {
@@ -154,8 +170,8 @@ class HomeActivity : LeagueXActivity() {
         b.league.root.isVisible = true
         val c = picked.competition
         b.league.leagueName.text = c.name
-        if (state.offline) b.league.status.status(StatusKind.OFFLINE, getString(R.string.home_offline))
-        else b.league.status.status(StatusKind.SYNCED_ON_BLUE, getString(R.string.home_synced))
+        offline = state.offline
+        chip()
         val live = d.matches.firstOrNull { it.isLive }
         when {
             state.organizer -> organizer(c, d)
