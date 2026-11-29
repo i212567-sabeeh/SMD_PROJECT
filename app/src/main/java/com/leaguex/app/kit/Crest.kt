@@ -1,5 +1,6 @@
 package com.leaguex.app.kit
 
+import com.leaguex.app.data.images.Bucket
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.LayerDrawable
@@ -47,4 +48,6 @@ fun TextView.crest(teamId: String?) {
     } else {
         backgroundTintList = ColorStateList.valueOf(colour)
     }
+    // A team with a logo shows it over the code.
+    picture(Bucket.LOGOS, team?.logoPath, round = false)
 }

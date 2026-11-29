@@ -1,5 +1,8 @@
 package com.leaguex.app.organizer
 
+import com.leaguex.app.data.Outcome
+import com.leaguex.app.data.images.Bucket
+import com.leaguex.app.kit.PhotoPicker
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Bundle
@@ -28,6 +31,16 @@ class LeagueSettingsActivity : LeagueXActivity() {
     private lateinit var b: ActivityLeagueSettingsBinding
     private val id: String by lazy { intent.getStringExtra(Extras.ID) ?: graph.picked.id.value.orEmpty() }
 
+    /** A new banner uploads, then shows on the League page for everyone. */
+    private val picker = PhotoPicker(this) { picture ->
+        act(null, {
+            when (val uploaded = graph.images.upload(Bucket.BANNERS, picture)) {
+                is Outcome.Ok -> graph.competitions.setBanner(id, uploaded.value)
+                is Outcome.Failed -> uploaded
+            }
+        }) { b.root.showMessage(getString(R.string.banner_saved)) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityLeagueSettingsBinding.inflate(layoutInflater)
@@ -53,7 +66,9 @@ class LeagueSettingsActivity : LeagueXActivity() {
                 CreateDraftStore.startEditing(c)
                 go(CreateRulesActivity::class)
             }
-            b.banner.bind(R.drawable.ic_image, R.string.settings_banner, getString(if (c.bannerPath == null) R.string.settings_no_banner else R.string.settings_banner_set))
+            b.banner.bind(R.drawable.ic_image, R.string.settings_banner, getString(if (c.bannerPath == null) R.string.settings_no_banner else R.string.settings_banner_set)) {
+                picker.showSheet(R.string.banner_title)
+            }
             b.joinCode.bind(R.drawable.ic_key, R.string.settings_join_code, code ?: "…") {
                 if (code != null) {
                     getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText(getString(R.string.settings_join_code), code))

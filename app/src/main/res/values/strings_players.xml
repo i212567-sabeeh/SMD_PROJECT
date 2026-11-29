@@ -40,4 +40,14 @@
     <string name="invite_accept">Accept</string>
     <string name="invite_decline">Decline</string>
     <string name="invite_cd_close">Close</string>
+
+    <!-- Pictures on real data. -->
+    <string name="photo_change">Change photo</string>
+    <string name="photo_detail">Your profile</string>
+    <string name="photo_saved">Photo saved</string>
+    <string name="photo_uploading_now">Uploading photo…</string>
+    <string name="logo_saved">Logo saved</string>
+    <string name="banner_saved">Banner saved</string>
+    <string name="logo_title">Team logo</string>
+    <string name="banner_title">League banner</string>
 </resources>

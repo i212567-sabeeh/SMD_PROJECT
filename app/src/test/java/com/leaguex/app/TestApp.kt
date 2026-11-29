@@ -79,6 +79,8 @@ class FakeAuthRemote : AuthRemote {
     override suspend fun refreshSession() {
         refreshes++
     }
+
+    override suspend fun accessToken(): String? = signedInAs?.let { "token-$it" }
 }
 
 /** Profiles kept in memory. */

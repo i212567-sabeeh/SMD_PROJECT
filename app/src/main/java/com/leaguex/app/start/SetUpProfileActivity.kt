@@ -1,5 +1,9 @@
 package com.leaguex.app.start
 
+import com.leaguex.app.data.valueOrNull
+import com.leaguex.app.kit.PhotoPicker
+import com.leaguex.app.kit.showPicked
+import com.leaguex.app.kit.showSavedOffline
 import android.os.Bundle
 import androidx.core.view.children
 import androidx.core.view.isVisible
@@ -25,6 +29,21 @@ class SetUpProfileActivity : LeagueXActivity() {
 
     private lateinit var binding: ActivitySetUpProfileBinding
 
+    /** A new photo shows at once and uploads (or waits for a connection) while the rest is filled in. */
+    private val picker = PhotoPicker(this) { picture ->
+        binding.photo.showPicked(picture)
+        binding.addPhoto.busy(true)
+        lifecycleScope.launch {
+            val saved = graph.images.setMyPhoto(picture, getString(R.string.sync_item_photo), getString(R.string.photo_detail))
+            binding.addPhoto.busy(false)
+            binding.addPhoto.setText(R.string.photo_change)
+            when {
+                saved is Outcome.Failed -> binding.root.showMessage(saved.failure.message(this@SetUpProfileActivity), binding.footer)
+                saved.valueOrNull() == false -> binding.root.showSavedOffline(binding.footer)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySetUpProfileBinding.inflate(layoutInflater)
@@ -42,6 +61,7 @@ class SetUpProfileActivity : LeagueXActivity() {
             binding.city.setSimpleItems(Places.citiesIn(Places.provinces[position]).toTypedArray())
         }
         binding.save.setOnClickListener { save() }
+        binding.addPhoto.setOnClickListener { picker.showSheet(R.string.photo_title) }
     }
 
     private fun save() {

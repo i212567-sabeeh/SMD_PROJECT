@@ -1,5 +1,10 @@
 package com.leaguex.app.captains
 
+import com.leaguex.app.data.Outcome
+import com.leaguex.app.data.images.Bucket
+import com.leaguex.app.kit.PhotoPicker
+import com.leaguex.app.kit.picture
+import com.leaguex.app.kit.showMessage
 import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -36,6 +41,9 @@ class EditTeamActivity : LeagueXActivity() {
     private val id: String? by lazy { intent.getStringExtra(Extras.ID) }
     private var colour = TEAM_COLOURS.first()
 
+    /** A new logo shows at once and uploads; the team's crest everywhere follows once it's saved. */
+    private val picker = PhotoPicker(this) { picture -> uploadLogo(picture) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityEditTeamBinding.inflate(layoutInflater)
@@ -43,7 +51,9 @@ class EditTeamActivity : LeagueXActivity() {
         fitSystemBars(top = b.root, bottom = b.footer)
         b.top.title.setText(if (id == null) R.string.edit_team_new else R.string.edit_team_title)
         backOn(b.top.back)
-        b.changeLogo.isVisible = false
+        // A new team gets its logo from Edit team once it exists.
+        b.changeLogo.isVisible = id != null
+        b.changeLogo.setOnClickListener { picker.showSheet(R.string.logo_title) }
         b.crest.isVisible = id != null
 
         val teamId = id
@@ -60,6 +70,17 @@ class EditTeamActivity : LeagueXActivity() {
         }
         swatches()
         b.save.setOnClickListener { save() }
+    }
+
+    private fun uploadLogo(picture: ByteArray) {
+        val teamId = id ?: return
+        b.crest.picture(picture, round = false)
+        act(b.changeLogo, {
+            when (val uploaded = graph.images.upload(Bucket.LOGOS, picture)) {
+                is Outcome.Ok -> graph.teams.setLogo(teamId, uploaded.value)
+                is Outcome.Failed -> uploaded
+            }
+        }) { b.root.showMessage(getString(R.string.logo_saved), b.footer) }
     }
 
     private fun save() {

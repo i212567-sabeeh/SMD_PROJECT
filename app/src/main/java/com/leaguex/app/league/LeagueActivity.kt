@@ -1,5 +1,7 @@
 package com.leaguex.app.league
 
+import com.leaguex.app.data.images.Bucket
+import com.leaguex.app.kit.show
 import android.content.Intent
 import android.os.Bundle
 import androidx.core.view.isVisible
@@ -79,6 +81,7 @@ class LeagueActivity : LeagueXActivity() {
         if (c == null) return
         b.top.title.text = getString(R.string.league_title)
         b.name.text = c.name
+        b.banner.pattern.show(Bucket.BANNERS, c.bannerPath, R.drawable.bg_banner_league)
         b.place.text = listOfNotNull(c.city, c.province).joinToString(", ").ifEmpty { c.venue.orEmpty() }
         b.organizer.text = getString(R.string.league_organized_by, p.organizer?.fullName ?: getString(R.string.league_organizer))
         b.teams.text = p.teams.toString()

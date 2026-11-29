@@ -25,7 +25,6 @@ import com.leaguex.app.organizer.CreateTypeActivity
 import com.leaguex.app.organizer.DashboardActivity
 import com.leaguex.app.organizer.PublishedActivity
 import com.leaguex.app.players.EditProfileActivity
-import com.leaguex.app.players.EditProfileVersion
 import com.leaguex.app.players.JoinTeamActivity
 import com.leaguex.app.players.ProfileActivity
 import com.leaguex.app.players.TeamInviteActivity
@@ -141,15 +140,6 @@ class BackStackTest {
     }
 
     // Going back to an earlier step.
-
-    @Test
-    fun aNewPhotoReplacesTheForm() {
-        val form = open(EditProfileActivity::class, EditProfileVersion.DEFAULT)
-        form.tap("Change photo")
-        form.tap("Take photo")
-        assertEquals(EditProfileVersion.UPLOADING.name, started(EditProfileActivity::class).getStringExtra(Extras.VERSION))
-        assertTrue("the form doesn't stay underneath", form.isFinishing)
-    }
 
     @Test
     fun reviewsEditReturnsToTheStep() {

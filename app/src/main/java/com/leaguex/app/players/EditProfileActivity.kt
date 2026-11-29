@@ -2,95 +2,119 @@ package com.leaguex.app.players
 
 import android.os.Bundle
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
 import com.leaguex.app.across.opensSyncStatus
-import com.leaguex.app.data.SampleData
+import com.leaguex.app.data.Outcome
+import com.leaguex.app.data.Places
+import com.leaguex.app.data.message
+import com.leaguex.app.data.remote.ProfileChange
+import com.leaguex.app.data.valueOrNull
 import com.leaguex.app.databinding.ActivityEditProfileBinding
-import com.leaguex.app.databinding.SheetPhotoBinding
+import com.leaguex.app.graph
+import com.leaguex.app.kit.PhotoPicker
 import com.leaguex.app.kit.avatar
-import com.leaguex.app.kit.bind
+import com.leaguex.app.kit.busy
+import com.leaguex.app.kit.picture
+import com.leaguex.app.kit.showMessage
 import com.leaguex.app.kit.showSavedOffline
-import com.leaguex.app.kit.showSheet
+import com.leaguex.app.kit.value
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
- * 25 Edit profile's versions: the form, 25 Saved offline after saving with no connection, and 53 Photo upload /
- * Uploading while a new photo goes up (53 Pick is the photo sheet over the form).
+ * 25 Edit profile: photo, phone and where you live. With no connection, changes are saved on the phone and upload
+ * later (25 Saved offline); a new photo uploads straight away when it can (53 Photo upload / Uploading).
  */
-enum class EditProfileVersion { DEFAULT, SAVED_OFFLINE, UPLOADING }
-
-/** 25 Edit profile: photo, positions, phone and where you live. Nothing is sent anywhere yet. */
 class EditProfileActivity : LeagueXActivity() {
+
+    private lateinit var b: ActivityEditProfileBinding
+    private val me: String by lazy { graph.auth.userId.orEmpty() }
+    private var online = true
+
+    private val picker = PhotoPicker(this) { picture -> setPhoto(picture) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val b = ActivityEditProfileBinding.inflate(layoutInflater)
+        b = ActivityEditProfileBinding.inflate(layoutInflater)
         setContentView(b.root)
         fitSystemBars(top = b.root, bottom = b.footer)
         b.top.title.setText(R.string.edit_title)
         backOn(b.top.back)
+        b.offline.root.opensSyncStatus()
+        b.cancelUpload.isVisible = false
 
-        val me = SampleData.ME
-        b.avatar.avatar(me.name)
-        b.phone.setText(me.phone)
-        b.province.setText(me.province, false)
-        b.city.setText(me.city, false)
-        b.changePhoto.setOnClickListener { photoSheet() }
-        b.avatar.setOnClickListener { photoSheet() }
+        b.province.setSimpleItems(Places.provinces.toTypedArray())
+        b.province.setOnItemClickListener { _, _, position, _ ->
+            b.city.setText("", false)
+            b.city.setSimpleItems(Places.citiesIn(Places.provinces[position]).toTypedArray())
+        }
 
-        when (versionOr(EditProfileVersion.DEFAULT)) {
-            EditProfileVersion.SAVED_OFFLINE -> {
-                b.offline.root.isVisible = true
-                b.offline.root.opensSyncStatus()
-                b.content.setPadding(b.content.paddingLeft, dp(16), b.content.paddingRight, b.content.paddingBottom)
-                b.changePhoto.isVisible = false
+        val g = graph
+        // The form starts from the phone's copy, once; what's typed isn't overwritten by later refreshes.
+        lifecycleScope.launch {
+            val profile = g.profiles.observe(me).first()
+            val contacts = g.profiles.observeContacts(me).first()
+            b.phone.setText(contacts?.phone.orEmpty())
+            b.province.setText(profile?.province.orEmpty(), false)
+            profile?.province?.let { b.city.setSimpleItems(Places.citiesIn(it).toTypedArray()) }
+            b.city.setText(profile?.city.orEmpty(), false)
+            g.images.waitingPhoto(me)?.let { waiting ->
+                b.avatar.picture(waiting, round = true)
                 b.photoWaiting.isVisible = true
-                b.root.showSavedOffline(anchor = b.footer)
+                b.changePhoto.isVisible = false
             }
-            EditProfileVersion.UPLOADING -> {
-                b.photo.isVisible = false
-                b.uploading.isVisible = true
-                b.progressText.text = getString(R.string.photo_uploading, UPLOADED_PERCENT)
-                b.progress.progress = UPLOADED_PERCENT
-                b.provinceField.isVisible = false
-                b.cityField.isVisible = false
-                b.cancelUpload.setOnClickListener {
-                    go(EditProfileActivity::class, EditProfileVersion.DEFAULT)
-                    finish()
-                }
-            }
-            EditProfileVersion.DEFAULT -> if (sheetToOpen == SHEET_PHOTO) photoSheet()
         }
-        b.save.setOnClickListener {
-            go(EditProfileActivity::class, EditProfileVersion.SAVED_OFFLINE)
-            finish()
+        combine(g.profiles.observe(me), g.connectivity.online) { profile, online -> profile to online }.show { (profile, online) ->
+            this.online = online
+            b.offline.root.isVisible = !online
+            // A photo just picked, or one waiting to upload, stays shown over the saved one.
+            if (!b.photoWaiting.isVisible && !b.uploading.isVisible) b.avatar.avatar(profile?.fullName.orEmpty(), profile?.photoPath)
+        }
+        refresh({ g.profiles.refresh(me) }, { g.profiles.refreshContacts(me) })
+
+        b.changePhoto.setOnClickListener { picker.showSheet(R.string.photo_title) }
+        b.avatar.setOnClickListener { picker.showSheet(R.string.photo_title) }
+        b.save.setOnClickListener { save() }
+    }
+
+    /** The new photo shows at once; it uploads now, or waits on the phone for a connection. */
+    private fun setPhoto(picture: ByteArray) {
+        b.avatar.picture(picture, round = true)
+        b.uploading.isVisible = true
+        b.progress.isIndeterminate = true
+        b.progressText.setText(R.string.photo_uploading_now)
+        b.changePhoto.isVisible = false
+        lifecycleScope.launch {
+            val saved = graph.images.setMyPhoto(picture, getString(R.string.sync_item_photo), getString(R.string.photo_detail))
+            b.uploading.isVisible = false
+            val waiting = saved.valueOrNull() == false
+            b.photoWaiting.isVisible = waiting
+            b.changePhoto.isVisible = !waiting
+            when {
+                saved is Outcome.Failed -> b.root.showMessage(saved.failure.message(this@EditProfileActivity), b.footer)
+                waiting -> b.root.showSavedOffline(b.footer)
+                else -> b.root.showMessage(getString(R.string.photo_saved), b.footer)
+            }
         }
     }
 
-    /** 53 Photo upload / Pick: taking or choosing a photo starts its upload. */
-    private fun photoSheet() {
-        val sheet = SheetPhotoBinding.inflate(layoutInflater)
-        sheet.head.sheetTitle.setText(R.string.photo_title)
-        sheet.take.bind(R.drawable.ic_photo_camera, getString(R.string.photo_take))
-        sheet.gallery.bind(R.drawable.ic_photo_library, getString(R.string.photo_gallery))
-        sheet.remove.bind(R.drawable.ic_delete, getString(R.string.photo_remove), danger = true)
-        val dialog = showSheet(sheet.root)
-        val upload = { _: android.view.View ->
-            dialog.dismiss()
-            go(EditProfileActivity::class, EditProfileVersion.UPLOADING)
-            finish()
+    private fun save() {
+        val change = ProfileChange(province = b.province.value.ifEmpty { null }, city = b.city.value.ifEmpty { null })
+        val wasOnline = online
+        b.save.busy(true)
+        lifecycleScope.launch {
+            val label = getString(R.string.edit_title)
+            val saved = graph.profiles.updateMe(change, label, getString(R.string.photo_detail))
+            val phone = if (saved is Outcome.Ok) graph.profiles.saveMyPhone(b.phone.value, getString(R.string.edit_phone), getString(R.string.photo_detail)) else saved
+            b.save.busy(false)
+            when {
+                phone is Outcome.Failed -> b.root.showMessage(phone.failure.message(this@EditProfileActivity), b.footer)
+                !wasOnline -> b.root.showSavedOffline(b.footer)
+                else -> finish()
+            }
         }
-        sheet.take.root.setOnClickListener(upload)
-        sheet.gallery.root.setOnClickListener(upload)
-        sheet.remove.root.setOnClickListener { dialog.dismiss() }
-    }
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
-    companion object {
-        /** Extras.SHEET value that opens 53 Photo upload / Pick over the form. */
-        const val SHEET_PHOTO = "photo"
-
-        private const val UPLOADED_PERCENT = 64
     }
 }

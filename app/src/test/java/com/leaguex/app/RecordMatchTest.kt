@@ -111,14 +111,18 @@ class RecordMatchRestoreTest {
         )
         val first = MatchDay.open(app)
         val clockOf = { a: Activity -> a.findViewById<TextView>(R.id.clock).text.toString() }
-        val close = setOf(MatchClock.text(124, 20), MatchClock.text(125, 20), MatchClock.text(126, 20))
-        assertTrue("the clock reads about 2:05: ${clockOf(first)}", TestViews.waitFor { clockOf(first) in close })
+        // The clock shows the time since kick-off, give or take the second it ticks on.
+        val close = {
+            val elapsed = ((System.currentTimeMillis() - started.toEpochMilli()) / 1000).toInt()
+            (elapsed - 1..elapsed + 1).map { MatchClock.text(it, 20) }
+        }
+        assertTrue("the clock reads the time since kick-off", TestViews.waitFor { clockOf(first) in close() })
 
         // The screen is rebuilt from scratch, as after the app was closed.
         val controller = Robolectric.buildActivity(RecordMatchActivity::class.java, first.intent).setup()
         first.finish()
         val again = controller.get()
-        assertTrue("the clock carries on: ${clockOf(again)}", TestViews.waitFor { clockOf(again) in close })
+        assertTrue("the clock carries on", TestViews.waitFor { clockOf(again) in close() })
         assertTrue("the goal is still there", TestViews.waitFor { MatchDay.shown(again).contains("Zain Abbas") })
         assertEquals("1–0", again.findViewById<TextView>(R.id.score).text.toString())
     }

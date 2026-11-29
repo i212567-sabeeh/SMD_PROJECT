@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where the camera may write a new photo (the app's cache) before it's shrunk and uploaded. -->
+<paths>
+    <cache-path name="camera" path="camera/" />
+</paths>

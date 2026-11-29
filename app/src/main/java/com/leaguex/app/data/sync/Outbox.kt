@@ -70,6 +70,9 @@ interface OutboxDao {
     @Query("DELETE FROM outbox WHERE kind = :kind AND entityId = :entityId AND state = 'pending'")
     suspend fun deleteSupersededOf(kind: String, entityId: String)
 
+    @Query("SELECT * FROM outbox WHERE kind = :kind ORDER BY createdAt")
+    suspend fun ofKind(kind: String): List<OutboxItem>
+
     @Query("SELECT COUNT(*) FROM outbox")
     fun observeCount(): Flow<Int>
 

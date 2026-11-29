@@ -2,4 +2,6 @@
 <resources>
     <!-- A busy button keeps its own text here while it shows "Please wait…" (kit/Forms.kt). -->
     <item name="busyText" type="id" />
+    <!-- The picture a crest or avatar is loading, so a reused row cancels it. -->
+    <item name="pictureRequest" type="id" />
 </resources>

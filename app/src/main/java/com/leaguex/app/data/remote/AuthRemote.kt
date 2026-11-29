@@ -26,6 +26,9 @@ interface AuthRemote {
 
     /** Gets a fresh session when the saved one has expired. */
     suspend fun refreshSession()
+
+    /** The signed-in session's access token, for calls made without the Supabase client (image uploads). */
+    suspend fun accessToken(): String?
 }
 
 /** A refusal from the accounts server, by its error code (for example "invalid_credentials"). */
@@ -83,6 +86,11 @@ class SupabaseAuthRemote(private val client: () -> SupabaseClient) : AuthRemote 
 
     override suspend fun refreshSession() {
         auth.refreshCurrentSession()
+    }
+
+    override suspend fun accessToken(): String? {
+        auth.awaitInitialization()
+        return auth.currentAccessTokenOrNull()
     }
 
     /** Turns the accounts server's refusals into [AuthRemoteException]s carrying their error code. */

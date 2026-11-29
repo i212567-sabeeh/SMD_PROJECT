@@ -16,6 +16,10 @@ import com.leaguex.app.data.repo.TeamRepository
 import com.leaguex.app.data.sync.SyncProcessor
 import com.leaguex.app.data.sync.SyncScheduler
 import com.leaguex.app.data.sync.Uploader
+import com.leaguex.app.data.images.ImageApi
+import com.leaguex.app.data.images.ImageRepository
+import com.leaguex.app.data.sync.OutboxItem
+import io.ktor.client.HttpClient
 
 /**
  * The app's shared pieces, made once: connectivity, the phone's database, the connections to the backend, and the
@@ -28,7 +32,11 @@ class AppGraph(
     val remotes: Remotes,
     /** Asks for the waiting changes to be uploaded (the real app schedules [SyncScheduler]; tests leave it be). */
     val requestSync: () -> Unit = {},
+    /** Supabase Storage's web API for pictures (tests can give one with a mock engine). */
+    makeImageApi: () -> ImageApi = { ImageApi(HttpClient(), "https://images.invalid", "", { null }) },
 ) {
+    val imageApi: ImageApi by lazy(makeImageApi)
+
     val auth: AuthRepository by lazy { AuthRepository(remotes.auth, db, connectivity) }
     val profiles: ProfileRepository by lazy { ProfileRepository(remotes.profiles, db, connectivity, auth, requestSync) }
     val picked: PickedCompetition by lazy { PickedCompetition(context) }
@@ -36,17 +44,23 @@ class AppGraph(
     val teams: TeamRepository by lazy { TeamRepository(remotes.league, db, connectivity, auth) }
     val matches: MatchRepository by lazy { MatchRepository(remotes.league, db, connectivity, requestSync) }
 
-    /** Uploaders for the kinds of change the core remotes don't cover (photos, Task 9). */
-    val uploaders: MutableMap<String, Uploader> = mutableMapOf()
+    val images: ImageRepository by lazy { ImageRepository(imageApi, remotes.profiles, db, connectivity, auth, context.filesDir, requestSync) }
+
+    /** Uploaders for the kinds of change the core remotes don't cover: a profile photo saved with no signal. */
+    val uploaders: Map<String, Uploader> by lazy { mapOf(OutboxItem.PHOTO to images.photoUploader) }
     val sync: SyncProcessor by lazy { SyncProcessor(db, remotes.league, remotes.profiles, remotes.auth, uploaders) }
 
     companion object {
-        fun real(context: Context): AppGraph = AppGraph(
-            context = context,
-            connectivity = AndroidConnectivity(context),
-            db = LocalDb.open(context),
-            remotes = SupabaseRemotes { Backend.client(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY) },
-            requestSync = { SyncScheduler.request(context) },
-        )
+        fun real(context: Context): AppGraph {
+            val remotes = SupabaseRemotes { Backend.client(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY) }
+            return AppGraph(
+                context = context,
+                connectivity = AndroidConnectivity(context),
+                db = LocalDb.open(context),
+                remotes = remotes,
+                requestSync = { SyncScheduler.request(context) },
+                makeImageApi = { ImageApi(HttpClient(), BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY) { remotes.auth.accessToken() } },
+            )
+        }
     }
 }

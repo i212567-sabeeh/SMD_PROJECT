@@ -35,6 +35,7 @@
 
                 <!-- .avatar.xl.photo: no photo yet. -->
                 <ImageView
+                    android:id="@+id/photo"
                     android:layout_width="96dp"
                     android:layout_height="96dp"
                     android:background="@drawable/bg_glyph_circle"
