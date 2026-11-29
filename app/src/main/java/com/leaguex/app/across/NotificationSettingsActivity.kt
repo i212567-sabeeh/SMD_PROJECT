@@ -52,6 +52,7 @@ class NotificationSettingsActivity : LeagueXActivity() {
         lifecycleScope.launch {
             val saved = graph.notifications.savePrefs(prefs)
             if (saved is Outcome.Failed) root.showMessage(saved.failure.message(this@NotificationSettingsActivity))
+            graph.syncPushTopics()
         }
     }
 }

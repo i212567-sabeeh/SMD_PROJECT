@@ -39,6 +39,8 @@ class SettingsActivity : LeagueXActivity() {
         b.help.bind(R.drawable.ic_help, R.string.settings_help, "")
         b.logOut.bind(R.drawable.ic_logout, R.string.settings_log_out, "", danger = true) {
             lifecycleScope.launch {
+                // This phone stops hearing the account's pushes before the session goes.
+                runCatching { graph.topics.apply(emptySet()) }
                 graph.auth.logOut()
                 startActivity(screen(WelcomeActivity::class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             }

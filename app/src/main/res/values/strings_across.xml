@@ -30,7 +30,6 @@
     <string name="sync_saved_at">%1$s, saved %2$s</string>
     <string name="sync_saved">Saved %1$s</string>
 
-    <string name="lock_cd">Lock screen with LeagueX notifications</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_account">Account</string>
@@ -71,4 +70,11 @@
         <item quantity="one">%1$d waiting</item>
         <item quantity="other">%1$d waiting</item>
     </plurals>
+
+    <!-- Push notification channels, as Android's settings list them. -->
+    <string name="channel_reminders">Match reminders</string>
+    <string name="channel_scores">Goals and results</string>
+    <string name="channel_schedule">Schedule changes</string>
+    <string name="channel_news">Announcements</string>
+    <string name="channel_account">Your teams and requests</string>
 </resources>

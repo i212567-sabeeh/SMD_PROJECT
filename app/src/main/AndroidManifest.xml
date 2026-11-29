@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 13+ asks before an app shows notifications; Home asks once. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".LeagueXApp"
@@ -240,10 +242,6 @@
             android:exported="false"
             android:screenOrientation="portrait" />
         <activity
-            android:name=".across.LockScreenActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity
             android:name=".across.SettingsActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
@@ -251,6 +249,15 @@
             android:name=".across.NotificationSettingsActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+
+        <!-- Pushes from Firebase that arrive while the app is open. -->
+        <service
+            android:name=".push.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- Camera photos are written to the cache through this provider before they're shrunk and uploaded. -->
         <provider

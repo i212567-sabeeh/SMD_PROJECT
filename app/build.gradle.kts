@@ -6,6 +6,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Push needs the Firebase project's google-services.json (kept out of Git). Without it the app builds and runs, and
+// simply gets no pushes; in-app notifications still work.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 // The Supabase project's address and publishable key live in local.properties, which Git ignores, so they never
 // reach the public repo. Without them the app still builds; the backend then reports that it isn't set up.
 val localProperties = Properties().apply {
@@ -95,6 +99,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(libs.junit)

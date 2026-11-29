@@ -1,5 +1,10 @@
 package com.leaguex.app.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
@@ -150,8 +155,22 @@ class HomeActivity : LeagueXActivity() {
         }
     }
 
+    /** Android 13+ shows notifications only once allowed; Home asks once, after sign-in. */
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private fun askForNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("push", MODE_PRIVATE)
+        if (prefs.getBoolean(ASKED, false)) return
+        prefs.edit().putBoolean(ASKED, true).apply()
+        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     override fun onStart() {
         super.onStart()
+        askForNotificationsOnce()
+        lifecycleScope.launch { graph.syncPushTopics() }
         val g = graph
         refresh(
             { g.competitions.refreshMine() },
@@ -369,5 +388,7 @@ class HomeActivity : LeagueXActivity() {
     companion object {
         /** Extras.SHEET value that opens 09 Switch league over Home. */
         const val SHEET_SWITCH_LEAGUE = "switch_league"
+
+        private const val ASKED = "asked_notifications"
     }
 }

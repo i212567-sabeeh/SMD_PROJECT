@@ -40,6 +40,42 @@ can't do. It deletes everything it creates.
 
 3. From `LeagueX/`, run `node supabase/tests/rules-check.mjs`. Every line should say PASS.
 
+## Push notifications
+
+The database sends its notifications to phones through Firebase Cloud Messaging. Until this is set up, the app still
+works and shows every notification in the app; only the pushes are missing.
+
+1. **Firebase:** create a project, add an Android app with the package `com.leaguex.app`, and put its
+   `google-services.json` in `LeagueX/app/`. Git ignores it; the build adds Firebase only when it's there.
+2. **Service account:** in Firebase, **Project settings → Service accounts → Generate new private key**. Keep the
+   JSON file private.
+3. **Edge Function:** in Supabase, **Edge Functions → Deploy a new function → Via editor**, name it `push`, paste
+   `functions/push/index.ts`, and deploy. In its settings, turn **Verify JWT** off: the database calls it with a
+   shared secret instead.
+4. **Function secrets** (**Edge Functions → Secrets**):
+   - `FIREBASE_SERVICE_ACCOUNT`: the whole service-account JSON.
+   - `PUSH_SECRET`: a long random string.
+5. **Database:** in the SQL editor, save the same two values in Vault. Don't commit this query:
+
+   ```sql
+   select vault.create_secret('https://<project>.supabase.co/functions/v1/push', 'push_url');
+   select vault.create_secret('<the PUSH_SECRET value>', 'push_secret');
+   ```
+
+   Then run `migrations/20261130090000_push.sql`. It turns on `pg_net` and `pg_cron`, replaces the push stub with the
+   real sender, and checks every 10 minutes for matches kicking off within the hour to remind followers.
+6. **Check it:** send yourself a push. A wrong secret gets 401; the right one gets 200 and a message name.
+
+   ```sh
+   curl -i https://<project>.supabase.co/functions/v1/push \
+     -H "Content-Type: application/json" -H "x-push-secret: <the PUSH_SECRET value>" \
+     -d '{"topic":"u_<your user id>","title":"LeagueX","body":"Test push","data":{"kind":"invite"}}'
+   ```
+
+**Topics:** a competition's pushes go to `c_<id>_reminders`, `_scores`, `_schedule`, `_news` and `_captains`; a
+person's own go to `u_<id>` and say only "You have a new notification", since anyone could listen to a topic. The app
+subscribes to the topics for what you follow, filtered by your notification settings.
+
 ## What's here
 
 **Tables:** profiles, contacts, competitions (with private join codes), teams (with private invite codes), squads, entries, follows, matches, line-ups, match events, announcements, notifications and alert settings.
@@ -53,3 +89,5 @@ can't do. It deletes everything it creates.
 **Image storage:** the `photos`, `logos` and `banners` buckets. Anyone can GET a picture; you upload only into your own folder.
 
 **Live updates:** for matches and match events.
+
+**Push:** `functions/push` (Firebase Cloud Messaging HTTP v1, signed with the service account) and the reminder job.

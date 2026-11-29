@@ -19,6 +19,8 @@ serializationJson = "1.13.0"
 coroutines = "1.11.0"
 room = "2.8.5"
 work = "2.12.0"
+firebaseBom = "35.1.0"
+googleServices = "4.5.0"
 lifecycle = "2.11.1"
 coil = "3.6.3"
 desugar = "2.1.5"
@@ -48,6 +50,9 @@ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
+google-services-plugin = { group = "com.google.gms", name = "google-services", version.ref = "googleServices" }
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "work" }
 androidx-lifecycle-runtime = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }

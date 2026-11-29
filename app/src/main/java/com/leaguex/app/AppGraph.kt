@@ -19,6 +19,10 @@ import com.leaguex.app.data.repo.TeamRepository
 import com.leaguex.app.data.sync.SyncProcessor
 import com.leaguex.app.data.sync.SyncScheduler
 import com.leaguex.app.data.sync.Uploader
+import com.leaguex.app.push.FirebaseTopics
+import com.leaguex.app.push.TopicSync
+import com.leaguex.app.push.Topics
+import kotlinx.coroutines.flow.first
 import com.leaguex.app.data.images.ImageApi
 import com.leaguex.app.data.images.ImageRepository
 import com.leaguex.app.data.sync.OutboxItem
@@ -49,6 +53,19 @@ class AppGraph(
     val search: SearchRepository by lazy { SearchRepository(remotes.league, db, connectivity) }
     val announcements: AnnouncementRepository by lazy { AnnouncementRepository(remotes.league, db, connectivity, auth) }
     val notifications: NotificationRepository by lazy { NotificationRepository(remotes.league, db, connectivity, auth) }
+
+    /** Push topics for this phone, kept in step with what the signed-in person follows and wants to hear. */
+    val topics: TopicSync by lazy { TopicSync(FirebaseTopics(context), context.getSharedPreferences("push", Context.MODE_PRIVATE)) }
+
+    /** Subscribes to the right push topics (none when signed out, or when the app was built without Firebase). */
+    suspend fun syncPushTopics() {
+        if (!FirebaseTopics(context).available) return
+        val me = auth.userId
+        runCatching {
+            if (me == null) topics.apply(emptySet())
+            else topics.apply(Topics.desired(me, competitions.observeMine().first(), db.prefs().observe(me).first()))
+        }
+    }
 
     val images: ImageRepository by lazy { ImageRepository(imageApi, remotes.profiles, db, connectivity, auth, context.filesDir, requestSync) }
 

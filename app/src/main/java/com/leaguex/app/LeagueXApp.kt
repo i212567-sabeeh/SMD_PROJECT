@@ -3,6 +3,7 @@ package com.leaguex.app
 import android.app.Application
 import android.content.Context
 import com.leaguex.app.kit.Teams
+import com.leaguex.app.push.Channels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +21,7 @@ open class LeagueXApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph = createGraph()
+        Channels.create(this)
         // Rows and cards draw a team from its id, so the team directory follows the phone's copy of the teams.
         scope.launch { graph.db.teams().observeAll().collect { teams -> Teams.current = teams.associateBy { it.id } } }
         // Whatever was left waiting goes up as soon as there's a connection, the app's first and every time it returns.

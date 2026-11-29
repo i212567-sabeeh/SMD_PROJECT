@@ -3,6 +3,8 @@ buildscript {
     dependencies {
         // AGP 9's built-in Kotlin uses the Kotlin Gradle plugin on this classpath, so this sets the project's Kotlin.
         classpath(libs.kotlin.gradle.plugin)
+        // Firebase reads app/google-services.json through this plugin; the app applies it only when that file exists.
+        classpath(libs.google.services.plugin)
     }
 }
 
