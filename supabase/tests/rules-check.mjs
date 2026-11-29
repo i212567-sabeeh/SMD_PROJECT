@@ -138,8 +138,20 @@ try {
 
   // 13. Codes are private: players can't read invite codes, captains can't read join codes.
   check("codes private", (await rows(player, "team_codes")).length === 0 && (await rows(captain, "competition_codes")).length === 0);
+
+  // 14. Consent: inviting someone doesn't open their contacts, and the captain can't accept for them.
+  await rest(captain, "POST", "team_members", { team_id: team.id, player_id: organizer.id, status: "invited" });
+  const invitedContacts = await rows(captain, `profile_contacts?profile_id=eq.${organizer.id}`);
+  const forcedJoin = await rest(captain, "PATCH", `team_members?team_id=eq.${team.id}&player_id=eq.${organizer.id}`, { status: "active" });
+  const invitedRow = (await rows(organizer, `team_members?team_id=eq.${team.id}&player_id=eq.${organizer.id}`))[0];
+  check("invite needs consent", invitedContacts.length === 0 && forcedJoin.status >= 400 && invitedRow?.status === "invited",
+    `${invitedContacts.length}/${forcedJoin.status}/${invitedRow?.status}`);
+
+  // 15. Organizers can't turn an entry they made into a captain's request (which opens contacts).
+  const flipped = await rest(organizer, "PATCH", `competition_teams?competition_id=eq.${competition.id}&team_id=eq.${team.id}`, { requested_by_captain: false });
+  check("entry flag is fixed", flipped.status >= 400, `${flipped.status}`);
 } finally {
-  // 14. Clean up everything this run made.
+  // 16. Clean up everything this run made.
   const results = [];
   if (made.upload) results.push((await call(captain.token, "DELETE", `/storage/v1/object/photos/${made.upload}`)).status);
   if (made.competition) results.push((await rest(organizer, "DELETE", `competitions?id=eq.${made.competition}`)).status);
