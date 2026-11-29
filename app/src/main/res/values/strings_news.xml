@@ -82,4 +82,11 @@
         <item quantity="one">%1$d player</item>
         <item quantity="other">%1$d players</item>
     </plurals>
+
+    <!-- Announcements on real data. -->
+    <string name="news_none_title">No announcements yet</string>
+    <string name="news_none_body">The organizer posts news here: moved matches, deadlines, results.</string>
+    <string name="news_organizer">the organizer</string>
+    <string name="post_need_title">Add a title</string>
+    <string name="post_need_message">Add a message</string>
 </resources>

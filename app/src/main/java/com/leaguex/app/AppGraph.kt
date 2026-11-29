@@ -7,7 +7,9 @@ import com.leaguex.app.data.net.Connectivity
 import com.leaguex.app.data.remote.Backend
 import com.leaguex.app.data.remote.Remotes
 import com.leaguex.app.data.remote.SupabaseRemotes
+import com.leaguex.app.data.repo.AnnouncementRepository
 import com.leaguex.app.data.repo.AuthRepository
+import com.leaguex.app.data.repo.NotificationRepository
 import com.leaguex.app.data.repo.CompetitionRepository
 import com.leaguex.app.data.repo.MatchRepository
 import com.leaguex.app.data.repo.PickedCompetition
@@ -45,6 +47,8 @@ class AppGraph(
     val teams: TeamRepository by lazy { TeamRepository(remotes.league, db, connectivity, auth) }
     val matches: MatchRepository by lazy { MatchRepository(remotes.league, db, connectivity, requestSync) }
     val search: SearchRepository by lazy { SearchRepository(remotes.league, db, connectivity) }
+    val announcements: AnnouncementRepository by lazy { AnnouncementRepository(remotes.league, db, connectivity, auth) }
+    val notifications: NotificationRepository by lazy { NotificationRepository(remotes.league, db, connectivity, auth) }
 
     val images: ImageRepository by lazy { ImageRepository(imageApi, remotes.profiles, db, connectivity, auth, context.filesDir, requestSync) }
 

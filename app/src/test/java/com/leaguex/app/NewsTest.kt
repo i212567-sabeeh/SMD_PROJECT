@@ -1,0 +1,83 @@
+package com.leaguex.app
+
+import android.content.Context
+import android.view.View
+import androidx.recyclerview.widget.RecyclerView
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.leaguex.app.data.Failure
+import com.leaguex.app.data.Outcome
+import com.leaguex.app.data.local.LocalDb
+import com.leaguex.app.data.repo.AnnouncementRepository
+import com.leaguex.app.data.repo.AuthRepository
+import com.leaguex.app.data.rows.AnnouncementRec
+import com.leaguex.app.data.rows.NotificationRec
+import com.leaguex.app.league.MatchActivity
+import com.leaguex.app.news.NotificationsActivity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** AnnouncementRepositoryTest: what an organizer posts is checked, sent, and kept on the phone. */
+@RunWith(AndroidJUnit4::class)
+class AnnouncementRepositoryTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val db = LocalDb.inMemory(context)
+    private val connectivity = FakeConnectivity()
+    private val remote = FakeLeagueRemote().apply { me = "organizer" }
+    private val auth = AuthRepository(FakeAuthRemote().apply { signedInAs = "organizer" }, db, connectivity)
+    private val announcements = AnnouncementRepository(remote, db, connectivity, auth)
+
+    @Test
+    fun aBlankTitleIsInvalidAndNothingIsSent() = runTest {
+        val result = announcements.post("c1", "   ", "Court 2 is closed.", AnnouncementRec.AUDIENCE_EVERYONE, push = true)
+        assertEquals(Failure.INVALID, (result as Outcome.Failed).failure)
+        assertTrue(remote.announcements.isEmpty())
+    }
+
+    @Test
+    fun postStoresTheReturnedRow() = runTest {
+        val posted = (announcements.post("c1", " Matchday 6 moves to Court 1 ", "Court 2 is closed.", AnnouncementRec.AUDIENCE_CAPTAINS, push = true) as Outcome.Ok<AnnouncementRec>).value
+        assertEquals("Matchday 6 moves to Court 1", posted.title)
+        assertEquals(AnnouncementRec.AUDIENCE_CAPTAINS, posted.audience)
+        assertTrue(posted.sendPush)
+        assertEquals(listOf(posted), db.announcements().observe("c1").first())
+    }
+}
+
+/** NotificationsTest: an unread notification is marked; tapping it marks it read and opens what it's about. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w412dp-h917dp-xxhdpi")
+class NotificationsTest {
+
+    private val app: LeagueXApp get() = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun tappingAnUnreadNotificationReadsItAndOpensTheMatch() {
+        app.graph.fakes.auth.signedInAs = "me"
+        val league = app.graph.fakes.league
+        league.me = "me"
+        league.notifications += NotificationRec("n1", "me", "goal", "MAR 1–0 RAW", "Goal", competitionId = "c1", matchId = "m1", createdAt = "2026-11-30T14:06:00+05:00")
+        val screen = FlowHarness.open(app.screen(NotificationsActivity::class))
+        val list = screen.findViewById<RecyclerView>(R.id.fresh)
+        assertTrue("the unread notification shows", TestViews.waitFor { TestViews.textOf(screen.window.decorView).contains("MAR 1–0 RAW") })
+        val row = list.getChildAt(0)
+        assertNotNull(row)
+        assertEquals("the unread mark shows", View.VISIBLE, row.findViewById<View>(R.id.unreadDot).visibility)
+
+        row.performClick()
+        assertTrue("it is read", TestViews.waitFor { runBlocking { app.graph.db.notifications().observeAll().first() }.single().readAt != null })
+        assertTrue("and on the backend", league.notifications.single().readAt != null)
+        val opened = shadowOf(app).nextStartedActivity
+        assertEquals(MatchActivity::class.java.name, opened?.component?.className)
+        assertEquals("m1", opened?.getStringExtra(Extras.ID))
+    }
+}

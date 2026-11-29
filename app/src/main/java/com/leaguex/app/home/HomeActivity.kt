@@ -115,6 +115,27 @@ class HomeActivity : LeagueXActivity() {
             waiting = it
             chip()
         }
+        g.notifications.observeUnread().show {
+            unread = it
+            b.top.badge.isVisible = it > 0
+        }
+        // The picked competition's latest announcement, as a strip under its name.
+        g.picked.id.flatMapLatest { id -> if (id == null) flowOf(null) else g.announcements.observeLatest(id) }.show { latest ->
+            announcement = latest
+            showNotice()
+        }
+    }
+
+    private var unread = 0
+    private var announcement: com.leaguex.app.data.rows.AnnouncementRec? = null
+
+    private fun showNotice() {
+        val a = announcement
+        b.notice.isVisible = a != null && b.league.root.isVisible
+        if (a != null) {
+            b.noticeText.text = a.title
+            b.notice.setOnClickListener { startActivity(screen(com.leaguex.app.news.AnnouncementActivity::class).putExtra(Extras.ID, a.id)) }
+        }
     }
 
     private var offline = false
@@ -137,6 +158,8 @@ class HomeActivity : LeagueXActivity() {
             { g.teams.refreshMine() },
             { g.picked.id.value?.let { g.teams.refreshCompetitionTeams(it) } ?: Outcome.Ok(Unit) },
             { g.picked.id.value?.let { g.matches.refreshCompetition(it) } ?: Outcome.Ok(Unit) },
+            { g.picked.id.value?.let { g.announcements.refresh(it) } ?: Outcome.Ok(Unit) },
+            { g.notifications.refresh() },
         )
         lifecycleScope.launch { (g.competitions.latest() as? Outcome.Ok)?.let { suggestions.value = it.value } }
     }
@@ -159,7 +182,7 @@ class HomeActivity : LeagueXActivity() {
         b.offline.root.isVisible = !d.online
         b.saved.isVisible = false
         b.notice.isVisible = false
-        b.top.badge.isVisible = false
+        b.top.badge.isVisible = unread > 0
         val picked = d.picked
         val state = homeState(picked?.competition, graph.auth.userId, d.matches.any { it.isLive }, d.online)
         if (picked == null || state.kind == HomeKind.NOTHING_FOLLOWED) {
@@ -168,6 +191,7 @@ class HomeActivity : LeagueXActivity() {
         }
         b.welcome.isVisible = false
         b.league.root.isVisible = true
+        showNotice()
         val c = picked.competition
         b.league.leagueName.text = c.name
         offline = state.offline

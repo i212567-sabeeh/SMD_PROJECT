@@ -52,6 +52,16 @@ class LeagueActivity : LeagueXActivity() {
         b.top.action.contentDescription = getString(R.string.league_cd_share)
         b.nextHead.title.setText(R.string.league_next_matches)
         b.announcement.root.isVisible = false
+        graph.announcements.observeLatest(id).show { latest ->
+            b.announcement.root.isVisible = latest != null
+            if (latest != null) {
+                b.announcement.icon.setImageResource(R.drawable.ic_campaign)
+                b.announcement.title.text = latest.title
+                b.announcement.meta.text = com.leaguex.app.kit.Dates.dayTime(latest.createdAt).orEmpty()
+                b.announcement.root.setOnClickListener { startActivity(screen(com.leaguex.app.news.AnnouncementsActivity::class).putExtra(Extras.ID, id)) }
+            }
+        }
+        refresh({ graph.announcements.refresh(id) })
         b.empty.bind(
             R.drawable.ic_wifi_off, getString(R.string.error_no_connection_title),
             getString(R.string.error_no_connection_body), getString(R.string.error_try_again),
