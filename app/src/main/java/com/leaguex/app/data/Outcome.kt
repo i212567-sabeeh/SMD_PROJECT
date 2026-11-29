@@ -27,6 +27,9 @@ enum class Failure(@param:StringRes val text: Int) {
     CONFLICT(R.string.error_conflict),
     INVALID(R.string.error_invalid),
     SERVER(R.string.error_server),
+
+    /** Too many wrong join or invite codes in a short time: the database makes the account wait. */
+    TOO_MANY_TRIES(R.string.error_too_many_tries),
 }
 
 fun Failure.message(context: Context): String = context.getString(text)
@@ -77,6 +80,7 @@ fun classifyStatus(status: Int, code: String?): Failure = when {
     code == "42501" -> Failure.NOT_ALLOWED
     code == "23505" -> Failure.CONFLICT
     code == "PGRST116" || code == "P0002" -> Failure.NOT_FOUND
+    code == "PT429" || status == 429 -> Failure.TOO_MANY_TRIES
     status == 401 -> Failure.NOT_SIGNED_IN
     status == 403 -> Failure.NOT_ALLOWED
     status == 404 -> Failure.NOT_FOUND

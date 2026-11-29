@@ -8,4 +8,5 @@
     <string name="error_conflict">That already exists.</string>
     <string name="error_invalid">Something in that isn\'t valid. Check it and try again.</string>
     <string name="error_server">Something went wrong on our side. Try again in a moment.</string>
+    <string name="error_too_many_tries">Too many wrong codes. Wait a few minutes, then try again.</string>
 </resources>

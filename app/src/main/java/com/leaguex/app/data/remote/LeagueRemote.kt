@@ -151,8 +151,10 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
     override suspend fun teamByInvite(code: String): TeamPreview? =
         client().postgrest.rpc("team_by_invite", buildJsonObject { put("p_code", code) }).decodeList<TeamPreview>().firstOrNull()
 
+    // A wrong code answers null (the database counts wrong codes, and an error would undo the count).
     override suspend fun joinTeam(code: String): String =
-        client().postgrest.rpc("join_team", buildJsonObject { put("p_code", code) }).decodeAs()
+        client().postgrest.rpc("join_team", buildJsonObject { put("p_code", code) }).decodeAs<String?>()
+            ?: throw NoSuchElementException("No team has that invite code")
 
     override suspend fun respondInvite(teamId: String, accept: Boolean) {
         client().postgrest.rpc("respond_invite", buildJsonObject { put("p_team_id", teamId); put("p_accept", accept) })
@@ -197,7 +199,8 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
         if (teamIds.isEmpty()) emptyList() else table("competition_teams").select { filter { isIn("team_id", teamIds) } }.decodeList()
 
     override suspend fun requestEntry(joinCode: String, teamId: String): String =
-        client().postgrest.rpc("request_entry", buildJsonObject { put("p_join_code", joinCode); put("p_team_id", teamId) }).decodeAs()
+        client().postgrest.rpc("request_entry", buildJsonObject { put("p_join_code", joinCode); put("p_team_id", teamId) }).decodeAs<String?>()
+            ?: throw NoSuchElementException("No open competition has that join code")
 
     override suspend fun decideEntry(competitionId: String, teamId: String, status: String) {
         table("competition_teams").update(buildJsonObject { put("status", status) }) {

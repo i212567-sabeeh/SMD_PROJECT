@@ -150,6 +150,23 @@ try {
   // 15. Organizers can't turn an entry they made into a captain's request (which opens contacts).
   const flipped = await rest(organizer, "PATCH", `competition_teams?competition_id=eq.${competition.id}&team_id=eq.${team.id}`, { requested_by_captain: false });
   check("entry flag is fixed", flipped.status >= 400, `${flipped.status}`);
+
+  // 15b. Codes are long and random: an invite code has 10 characters, a join code the initials and 6.
+  const inviteNow = (await rows(captain, `team_codes?team_id=eq.${team.id}`))[0]?.invite_code ?? "";
+  const joinNow = (await rows(organizer, `competition_codes?competition_id=eq.${competition.id}`))[0]?.join_code ?? "";
+  check("codes are long", /^[A-HJ-NP-Z2-9]{10}$/.test(inviteNow) && /^[A-Z]{1,3}-[A-HJ-NP-Z2-9]{6}$/.test(joinNow), `${inviteNow} ${joinNow}`);
+
+  // 15c. Guessing codes doesn't work: a wrong one finds nothing, and after 10 wrong ones the account must wait.
+  // (The organizer redeems no codes in this check, so it's the one locked out; a rerun within 15 minutes starts
+  // already locked, which also passes.)
+  let locked = false;
+  let quiet = true;
+  for (let i = 0; i < 11 && !locked; i++) {
+    const guess = await rpc(organizer, "team_by_invite", { p_code: `WRONG${i}${Date.now()}` });
+    if (guess.status === 429) locked = true;
+    else if (!(guess.status === 200 && Array.isArray(guess.json) && guess.json.length === 0)) quiet = false;
+  }
+  check("guessing codes is stopped", locked && quiet, `locked=${locked} quiet=${quiet}`);
 } finally {
   // 16. Clean up everything this run made.
   const results = [];

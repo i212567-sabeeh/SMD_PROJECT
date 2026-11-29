@@ -38,6 +38,13 @@ class OutcomeTest {
     }
 
     @Test
+    fun tooManyWrongCodesIsItsOwnFailure() {
+        // The database answers PT429 (HTTP 429) once an account has tried too many wrong codes.
+        assertEquals(Failure.TOO_MANY_TRIES, classifyStatus(429, "PT429"))
+        assertEquals(Failure.TOO_MANY_TRIES, classifyStatus(429, null))
+    }
+
+    @Test
     fun postgresCodesWin() {
         // Row-level security refusals and duplicate keys come back as 4xx with a Postgres code that says more.
         assertEquals(Failure.NOT_ALLOWED, classifyStatus(400, "42501"))
