@@ -64,10 +64,14 @@ class KnockoutTest {
 
         // The final is played; Standings says who won it instead of showing a table.
         league.matches[final.id] = final.copy(status = MatchRec.STATUS_FINISHED, homeScore = 1, awayScore = 0)
+        // The database makes an organizer follow their own competition; the fake doesn't, so the test does.
+        league.follows += com.leaguex.app.data.rows.FollowRec("org", cup.id)
+        runBlocking { app.graph.db.competitions().upsertFollows(com.leaguex.app.data.rows.FollowRec("org", cup.id)) }
         app.graph.picked.pick(cup.id)
         val standings = FlowHarness.open(com.leaguex.app.league.StandingsActivity::class)
         val champion = league.teams.getValue(final.homeTeamId!!).name
-        assertTrue("the champion is named", TestViews.waitFor { TestViews.textOf(standings.window.decorView).contains(app.getString(R.string.standings_champion, champion)) })
+        val named = TestViews.waitFor { TestViews.textOf(standings.window.decorView).contains(app.getString(R.string.standings_champion, champion)) }
+        assertTrue("the champion is named: " + TestViews.textOf(standings.window.decorView), named)
     }
 
     /** After a league's last matchday, its top four start the playoffs: 1st v 4th and 2nd v 3rd. */
