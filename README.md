@@ -1,7 +1,7 @@
 # LeagueX
 
-An Android app for running and following local football and futsal leagues. Organizers create a league and make
-its fixtures. Captains register their teams and build squads. On match day the organizer records the match live,
+An Android app for running and following local football and futsal leagues and knockout tournaments. Organizers create
+a league and make its fixtures (with playoffs if they like), or a tournament and its draw. Captains register their teams and build squads. On match day the organizer records the match live,
 even with no signal. Everyone else follows the scores, the table, player stats, announcements and notifications.
 
 ## What it does
@@ -38,7 +38,7 @@ The app opens on the splash screen. It goes to Home when you're signed in, and t
 
 ## Tests
 
-- `./gradlew :app:testDebugUnitTest` runs 135 tests on the JVM with Robolectric, with no emulator needed.
+- `./gradlew :app:testDebugUnitTest` runs 146 tests on the JVM with Robolectric, with no emulator needed.
 - `node supabase/tests/rules-check.mjs` (from this folder) signs in as three test accounts and checks the
   database's access rules against the real project.
 
@@ -53,6 +53,7 @@ The app opens on the splash screen. It goes to Home when you're signed in, and t
 | `AccountScreensTest`, `AuthRepositoryTest`, `ValidationTest` | Sign up, email codes, log in, password reset and form checks. |
 | `LeagueRepositoriesTest`, `LeagueScreensTest` | Creating a league, registering a team and joining one, the empty tabs, and search. |
 | `DomainTest` | Fixtures (round robin), the table with head-to-head, player stats, and the match clock. |
+| `BracketTest`, `KnockoutTest` | A draw with byes, the next round from the winners, penalties deciding a level match, playoff seeds (1 v 4, 2 v 3), and a tournament drawn and played to its final. |
 | `AnnouncementRepositoryTest`, `NotificationsTest` | Posting announcements, and opening a notification. |
 | `TopicsTest`, `TopicSyncTest`, `PushServiceTest` | Push topic names, keeping subscriptions in step, and showing a push on its channel. |
 | `ProductionReadinessTest` | No sample data in the app, no hard-coded backend address, Splash is the launcher, and every screen opens with nothing saved. |
@@ -74,4 +75,5 @@ The app opens on the splash screen. It goes to Home when you're signed in, and t
 
 ## Not in this version
 
-- Knockout tournaments, playoffs and penalty shootouts. The design has them; the app offers leagues.
+- Extra time, a third-place match, and recording a shootout kick by kick. A knockout match that's level at full time
+  goes straight to penalties, and the organizer enters the shootout's score.
