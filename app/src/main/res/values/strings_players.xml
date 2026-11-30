@@ -9,8 +9,8 @@
     <string name="profile_my_teams">My teams</string>
     <string name="profile_one_assist">1 assist</string>
     <string name="profile_assists_count">%1$d assists</string>
-    <string name="profile_you_run">Leagues and tournaments you run</string>
-    <string name="profile_create">Create a league or tournament</string>
+    <string name="profile_you_run">Leagues you run</string>
+    <string name="profile_create">Create a league</string>
     <string name="profile_following">Following</string>
 
     <string name="edit_title">Edit profile</string>

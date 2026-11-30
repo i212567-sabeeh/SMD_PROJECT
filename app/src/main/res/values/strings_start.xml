@@ -2,7 +2,7 @@
 <!-- Getting started (01–07), copied from design/screens/src/screens/getting-started.js. -->
 <resources>
     <string name="start_wordmark">LEAGUEX</string>
-    <string name="start_tagline">Leagues and tournaments, from kick-off to the table.</string>
+    <string name="start_tagline">Local leagues, from kick-off to the table.</string>
 
     <string name="start_next_match">Your next match</string>
     <string name="start_vs">vs</string>
@@ -35,13 +35,13 @@
 
     <string name="start_how_title">How will you use LeagueX?</string>
     <string name="start_how_body">Pick where to start. You can add the rest later.</string>
-    <string name="start_follow">Follow leagues and tournaments</string>
+    <string name="start_follow">Follow leagues</string>
     <string name="start_follow_body">See fixtures, live scores and tables.</string>
     <string name="start_join">Join a team</string>
     <string name="start_join_body">Use the invite code from your captain.</string>
     <string name="start_register">Register a team</string>
-    <string name="start_register_body">For captains entering a league or tournament.</string>
-    <string name="start_run">Run a league or tournament</string>
+    <string name="start_register_body">For captains entering a league.</string>
+    <string name="start_run">Run a league</string>
     <string name="start_run_body">Make fixtures, record matches and post news.</string>
 
     <string name="start_profile_title">Your profile</string>

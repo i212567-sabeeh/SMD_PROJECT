@@ -2,7 +2,7 @@
 <resources>
     <!-- Home with real data (home/HomeActivity.kt). -->
     <string name="home_there">there</string>
-    <string name="home_newest">New leagues and tournaments</string>
+    <string name="home_newest">New leagues</string>
     <string name="home_today_to_record">Today: your match to record</string>
     <string name="home_next_to_record_plain">Your next match to record</string>
     <string name="home_your_next_match">Your next match</string>
@@ -24,7 +24,7 @@
     <string name="league_share_text">Follow %1$s on LeagueX: fixtures, live scores and the table.</string>
     <string name="tab_find_league">Find a league to follow</string>
     <string name="teams_empty_title">No teams yet</string>
-    <string name="teams_empty_follow">Follow a league or tournament to see its teams here.</string>
+    <string name="teams_empty_follow">Follow a league to see its teams here.</string>
     <string name="teams_empty_body">Teams show here once the organizer approves them.</string>
     <string name="teams_captain_unknown">Captain to be named</string>
 
@@ -73,7 +73,7 @@
     <string name="register_pick_team">Which team?</string>
     <string name="register_need_team">Pick or create the team to enter.</string>
     <string name="register_need_code">Enter the join code from the organizer.</string>
-    <string name="register_bad_code">No open league or tournament has that join code. Check it with the organizer.</string>
+    <string name="register_bad_code">No open league has that join code. Check it with the organizer.</string>
     <string name="register_sent_title_plain">Request sent to the organizer</string>
     <string name="edit_team_new">New team</string>
     <string name="edit_team_need_name">Use 2 to 40 characters.</string>

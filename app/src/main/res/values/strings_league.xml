@@ -2,7 +2,7 @@
 <!-- League, matches and standings (09, 12–17), copied from design/screens/src/screens/league.js, plus the 57 states
      these screens show (across.js). -->
 <resources>
-    <string name="league_switch_title">Your leagues and tournaments</string>
+    <string name="league_switch_title">Your leagues</string>
     <string name="league_find_more">Find more</string>
     <string name="league_kind_league">League</string>
     <string name="league_kind_knockout">Knockout</string>
