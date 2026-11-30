@@ -38,7 +38,7 @@ The app opens on the splash screen. It goes to Home when you're signed in, and t
 
 ## Tests
 
-- `./gradlew :app:testDebugUnitTest` runs 101 tests on the JVM with Robolectric, with no emulator needed.
+- `./gradlew :app:testDebugUnitTest` runs 135 tests on the JVM with Robolectric, with no emulator needed.
 - `node supabase/tests/rules-check.mjs` (from this folder) signs in as three test accounts and checks the
   database's access rules against the real project.
 
