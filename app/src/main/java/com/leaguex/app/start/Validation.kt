@@ -15,8 +15,12 @@ object Validation {
     fun name(text: String): Boolean = text.trim().length in 1..60
 
     /**
-     * The code from a confirmation or reset email as digits, ignoring spaces people type or paste; null unless it's 6 to
-     * 10 digits (Supabase's code length is a project setting).
+     * The code from a confirmation or reset email as digits 0 to 9, ignoring spaces people type or paste, and turning an
+     * Urdu or Arabic keyboard's digits into the ones the server knows; null unless it's 6 to 10 digits (Supabase's code
+     * length is a project setting).
      */
-    fun code(text: String): String? = text.replace(SPACES, "").takeIf { it.length in 6..10 && it.all(Char::isDigit) }
+    fun code(text: String): String? = text.replace(SPACES, "")
+        .takeIf { it.length in 6..10 && it.all(Char::isDigit) }
+        ?.map { '0' + it.digitToInt() }
+        ?.joinToString("")
 }

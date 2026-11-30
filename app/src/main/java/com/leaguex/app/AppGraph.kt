@@ -72,6 +72,18 @@ class AppGraph(
 
     val images: ImageRepository by lazy { ImageRepository(imageApi, remotes.profiles, db, connectivity, auth, context.filesDir, requestSync) }
 
+    /**
+     * Logs out: this phone stops hearing the account's pushes, then everything of the account on the phone goes (its
+     * copy of the data, the league picked on Home, a photo still waiting to upload), so the next person starts clean.
+     */
+    suspend fun logOut() {
+        // Offline, Firebase finishes unsubscribing once it's back online.
+        runCatching { topics.clear() }
+        auth.logOut()
+        picked.pick(null)
+        images.forgetWaiting()
+    }
+
     /** Uploaders for the kinds of change the core remotes don't cover: a profile photo saved with no signal. */
     val uploaders: Map<String, Uploader> by lazy { mapOf(OutboxItem.PHOTO to images.photoUploader) }
     val sync: SyncProcessor by lazy { SyncProcessor(db, remotes.league, remotes.profiles, remotes.auth, uploaders) }

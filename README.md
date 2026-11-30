@@ -9,7 +9,7 @@ even with no signal. Everyone else follows the scores, the table, player stats, 
 | Requirement | How LeagueX does it |
 |---|---|
 | Sign up and log in | Email and password through Supabase Auth. A 6-digit code confirms the email, and another resets a forgotten password. |
-| Lists and search boxes | Leagues, fixtures, results, tables, squads, announcements and notifications are lists. Search finds leagues, teams and players by name as you type, online or offline. |
+| Lists and search boxes | Leagues, fixtures, results, tables, squads, announcements and notifications are lists. Search finds leagues, teams and players by name as you type, online or offline, and its filters narrow leagues and players by province and city, and players by position. |
 | Data stored on the phone | Everything the app loads is kept in a Room database, so every screen shows saved data straight away and with no connection. |
 | Upload when back online | Changes made offline wait in an outbox: goals, cards, substitutions, the match clock, line-ups, profile edits and a new profile photo. WorkManager uploads them, oldest first, as soon as there's a connection, even if the app is closed. **Sync status** shows what's waiting and lets you retry anything refused. |
 | Data stored in the cloud | Supabase: Postgres with row-level security on every table, plus Auth and Storage. |
@@ -31,6 +31,8 @@ even with no signal. Everyone else follows the scores, the table, player stats, 
    app builds and works, and notifications show only inside the app.
 4. **Android Studio:** open this folder, wait for the Gradle sync, pick a phone and press **Run 'app'**. The project
    uses Android Gradle Plugin 9.4.1, Kotlin 2.4, compile SDK 37 and min SDK 24.
+5. **An earlier build on the phone?** If a development build of LeagueX from before 30 Nov 2026 is installed,
+   uninstall it first. The phone's database changed shape, and the old one isn't converted.
 
 The app opens on the splash screen. It goes to Home when you're signed in, and to Welcome when you aren't.
 
@@ -46,7 +48,8 @@ The app opens on the splash screen. It goes to Home when you're signed in, and t
 | `RecordMatchTest`, `RecordMatchRestoreTest` | A goal recorded offline shows at once, waits to upload, and counts in the score. The clock and events survive the app being closed. |
 | `SyncStatusTest` | A refused upload says so, and tapping it retries. |
 | `ImageApiTest`, `PicturesTest` | The upload's address and headers, the public GET address, and shrinking photos without changing their shape. |
-| `SearchRepositoryTest` | Urdu names and any case are found. `%` and `_` are matched literally. Online results stay for offline. |
+| `SearchRepositoryTest`, `SupabaseRequestsTest` | Urdu names and any case are found. `%` and `_` are matched literally. Online results stay for offline. Filters narrow by province, city and position, online and offline. |
+| `CodesTest`, `LogOutTest`, `SupabaseSignUpTest` | Codes typed in small letters, without the hyphen or in pieces still work. Logging out leaves nothing behind. Signing up with an email that has an account says so. |
 | `AccountScreensTest`, `AuthRepositoryTest`, `ValidationTest` | Sign up, email codes, log in, password reset and form checks. |
 | `LeagueRepositoriesTest`, `LeagueScreensTest` | Creating a league, registering a team and joining one, the empty tabs, and search. |
 | `DomainTest` | Fixtures (round robin), the table with head-to-head, player stats, and the match clock. |
@@ -72,4 +75,3 @@ The app opens on the splash screen. It goes to Home when you're signed in, and t
 ## Not in this version
 
 - Knockout tournaments, playoffs and penalty shootouts. The design has them; the app offers leagues.
-- Search filters, such as city and position. Search is by name.

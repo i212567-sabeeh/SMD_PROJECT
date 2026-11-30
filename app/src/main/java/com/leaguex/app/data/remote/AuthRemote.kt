@@ -62,11 +62,15 @@ class SupabaseAuthRemote(private val client: () -> SupabaseClient) : AuthRemote 
     override fun userIdNow(): String? = runCatching { auth.currentUserOrNull()?.id }.getOrNull()
 
     override suspend fun signUp(name: String, email: String, password: String) = refusals {
-        auth.signUpWith(Email) {
+        val user = auth.signUpWith(Email) {
             this.email = email
             this.password = password
             data = buildJsonObject { put("full_name", name) }
         }
+        // With email confirmation on, Supabase answers an email that already has an account with a stand-in user that
+        // has no identities, and sends no code (so nobody can learn which emails have accounts). Say the email is taken
+        // instead of waiting for a code that never comes.
+        if (user?.identities?.isEmpty() == true) throw AuthRemoteException("user_already_exists")
     }
 
     override suspend fun confirmSignUp(email: String, code: String) = refusals {

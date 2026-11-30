@@ -67,7 +67,7 @@ class FakeLeagueRemote : LeagueRemote {
             halfMinutes = row.int("half_minutes") ?: 20,
         )
         competitions[c.id] = c
-        joinCodes[c.id] = "TST-${joinCodes.size + 1}ABC".take(8)
+        joinCodes[c.id] = "TST-" + "${joinCodes.size + 1}".padStart(6, 'K') // the real form: initials, a hyphen and six
         follows += FollowRec(me, c.id)
         return c
     }
@@ -90,7 +90,7 @@ class FakeLeagueRemote : LeagueRemote {
         check()
         val t = TeamRec(UUID.randomUUID().toString(), row.text("name").orEmpty(), row.text("short_code").orEmpty(), row.text("color") ?: "#1F3FD1", captainId = me)
         teams[t.id] = t
-        inviteCodes[t.id] = "INV${inviteCodes.size + 1}XY"
+        inviteCodes[t.id] = "INV" + "${inviteCodes.size + 1}".padStart(7, 'K') // the real form: ten letters and numbers
         members += MemberRec(t.id, me, status = MemberRec.STATUS_ACTIVE)
         return t
     }

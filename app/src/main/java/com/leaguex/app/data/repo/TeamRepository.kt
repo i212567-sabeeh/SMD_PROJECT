@@ -1,5 +1,6 @@
 package com.leaguex.app.data.repo
 
+import com.leaguex.app.data.Codes
 import com.leaguex.app.data.Failure
 import com.leaguex.app.data.Outcome
 import com.leaguex.app.data.attempt
@@ -152,7 +153,7 @@ class TeamRepository(
 
     /** Enters your team with a competition's join code; the organizer then approves it. */
     suspend fun requestEntry(joinCode: String, teamId: String): Outcome<CompetitionRec> = attempt(connectivity) {
-        val competitionId = remote.requestEntry(joinCode, teamId)
+        val competitionId = remote.requestEntry(Codes.join(joinCode), teamId)
         val competition = remote.competition(competitionId)
         db.competitions().upsert(competition)
         db.entries().upsert(*remote.entriesOfTeams(listOf(teamId)).toTypedArray())
@@ -173,14 +174,14 @@ class TeamRepository(
     }
 
     suspend fun previewInvite(code: String): Outcome<TeamPreview> = attempt(connectivity) {
-        remote.teamByInvite(code) ?: throw NoSuchElementException(code)
+        remote.teamByInvite(Codes.invite(code)) ?: throw NoSuchElementException(code)
     }
 
     /** Joins a team with its invite code; joining twice is still one membership. */
     suspend fun joinTeam(code: String): Outcome<String> {
         val userId = me ?: return Outcome.Failed(Failure.NOT_SIGNED_IN)
         return attempt(connectivity) {
-            val teamId = remote.joinTeam(code)
+            val teamId = remote.joinTeam(Codes.invite(code))
             loadTeams(listOf(teamId))
             db.members().replaceMemberships(userId, remote.memberships(userId))
             remote.follows(userId).let { follows -> db.competitions().upsertFollows(*follows.toTypedArray()) }

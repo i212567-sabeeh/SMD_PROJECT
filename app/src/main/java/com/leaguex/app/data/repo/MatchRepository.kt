@@ -75,7 +75,9 @@ class MatchRepository(
     /** The clock, period and status, saved at once; only the latest state waits to upload. */
     suspend fun updateClock(match: MatchRec, clock: ClockState, status: String, label: String, detail: String) {
         val running = clock.runningSince?.let { Instant.ofEpochMilli(it).toString() }
-        db.matches().upsert(match.copy(period = clock.period.key, clockSeconds = clock.elapsedSeconds, clockRunningSince = running, status = status))
+        // Only the clock changes: the score on the phone may have been recounted since the screen read [match].
+        val current = db.matches().get(match.id) ?: match
+        db.matches().upsert(current.copy(period = clock.period.key, clockSeconds = clock.elapsedSeconds, clockRunningSince = running, status = status))
         val columns = buildJsonObject {
             put("status", status)
             put("period", clock.period.key)
@@ -131,7 +133,8 @@ class MatchRepository(
         val removing = db.outbox().removingEventIds().toSet()
         if (id !in waiting) db.matches().upsert(remote.match(id))
         db.events().replaceFor(id, remote.events(id).filter { it.id !in removing }, waiting)
-        db.lineups().replaceFor(id, remote.lineups(id))
+        // Line-ups set here and still waiting to upload are newer than the server's.
+        if (db.outbox().ofKind(OutboxItem.LINEUPS).none { it.matchId == id }) db.lineups().replaceFor(id, remote.lineups(id))
     }
 
     suspend fun saveFixtures(competitionId: String, matches: List<NewMatch>): Outcome<Unit> = attempt(connectivity) {
