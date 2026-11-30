@@ -13,12 +13,14 @@ import com.leaguex.app.data.rows.PrefsRec
 import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.data.rows.TeamPreview
 import com.leaguex.app.data.rows.TeamRec
+import com.leaguex.app.domain.TeamDraft
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -52,12 +54,9 @@ interface LeagueRemote {
     suspend fun removeMember(teamId: String, playerId: String)
     suspend fun profiles(ids: List<String>): List<ProfileRec>
 
-    /** Leagues whose name has [query] (any name when blank), in [province] and [city] when they're given. */
-    suspend fun searchCompetitions(query: String, province: String?, city: String?, limit: Int): List<CompetitionRec>
+    suspend fun searchCompetitions(query: String, limit: Int, city: String? = null): List<CompetitionRec>
     suspend fun searchTeams(query: String, limit: Int): List<TeamRec>
-
-    /** Players whose name has [query] (any name when blank), who play any of [positions], in [province] and [city]. */
-    suspend fun searchProfiles(query: String, positions: Collection<String>, province: String?, city: String?, limit: Int): List<ProfileRec>
+    suspend fun searchProfiles(query: String, position: String?, limit: Int, city: String? = null): List<ProfileRec>
 
     suspend fun entries(competitionId: String): List<EntryRec>
     suspend fun entriesOfTeams(teamIds: List<String>): List<EntryRec>
@@ -67,7 +66,7 @@ interface LeagueRemote {
 
     suspend fun matches(competitionId: String): List<MatchRec>
     suspend fun match(id: String): MatchRec
-    suspend fun insertMatches(rows: List<JsonObject>)
+    suspend fun publishFixtures(competitionId: String, matches: List<JsonObject>)
     suspend fun updateMatch(id: String, columns: JsonObject)
     suspend fun lineups(matchId: String): List<LineupRec>
     suspend fun saveLineups(matchId: String, lineups: List<LineupRec>)
@@ -86,14 +85,17 @@ interface LeagueRemote {
     suspend fun announcement(id: String): AnnouncementRec?
     suspend fun notifications(): List<NotificationRec>
     suspend fun markRead(id: String, at: String)
-    suspend fun markAllRead(at: String)
+    suspend fun markAllRead(userId: String, at: String)
     suspend fun prefs(userId: String): PrefsRec?
     suspend fun savePrefs(prefs: PrefsRec)
 }
 
 /** `%`, `_` and `\` typed into a search match themselves, not any text. */
 fun likePattern(query: String): String =
-    "%" + query.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    "%" + escapeLike(query) + "%"
+
+private fun escapeLike(text: String): String =
+    text.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRemote {
 
@@ -188,26 +190,41 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
     override suspend fun profiles(ids: List<String>): List<ProfileRec> =
         if (ids.isEmpty()) emptyList() else table("profiles").select { filter { isIn("id", ids) } }.decodeList()
 
-    override suspend fun searchCompetitions(query: String, province: String?, city: String?, limit: Int): List<CompetitionRec> =
+    override suspend fun searchCompetitions(query: String, limit: Int, city: String?): List<CompetitionRec> =
         table("competitions").select {
             filter {
                 if (query.isNotBlank()) ilike("name", likePattern(query))
-                if (province != null) eq("province", province)
-                if (city != null) eq("city", city)
+                if (city != null) ilike("city", escapeLike(city))
             }
             limit(limit.toLong())
         }.decodeList()
 
-    override suspend fun searchTeams(query: String, limit: Int): List<TeamRec> =
-        table("teams").select { filter { ilike("name", likePattern(query)) }; limit(limit.toLong()) }.decodeList()
+    override suspend fun searchTeams(query: String, limit: Int): List<TeamRec> {
+        val text = query.trim()
+        val code = text.uppercase()
+        val couldBeCode = text.all { it.code < 128 } && TeamDraft.SHORT_CODE.matches(code)
+        return table("teams").select {
+            filter {
+                // Only code-shaped search terms go into a compound PostgREST filter.
+                if (couldBeCode) {
+                    or {
+                        ilike("name", likePattern(text))
+                        eq("short_code", code)
+                    }
+                } else {
+                    ilike("name", likePattern(text))
+                }
+            }
+            limit(limit.toLong())
+        }.decodeList()
+    }
 
-    override suspend fun searchProfiles(query: String, positions: Collection<String>, province: String?, city: String?, limit: Int): List<ProfileRec> =
+    override suspend fun searchProfiles(query: String, position: String?, limit: Int, city: String?): List<ProfileRec> =
         table("profiles").select {
             filter {
                 if (query.isNotBlank()) ilike("full_name", likePattern(query))
-                if (positions.isNotEmpty()) overlaps("positions", positions.toList())
-                if (province != null) eq("province", province)
-                if (city != null) eq("city", city)
+                if (position != null) contains("positions", listOf(position))
+                if (city != null) ilike("city", escapeLike(city))
             }
             limit(limit.toLong())
         }.decodeList()
@@ -244,8 +261,11 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
 
     override suspend fun match(id: String): MatchRec = table("matches").select { filter { eq("id", id) } }.decodeSingle()
 
-    override suspend fun insertMatches(rows: List<JsonObject>) {
-        if (rows.isNotEmpty()) table("matches").insert(rows)
+    override suspend fun publishFixtures(competitionId: String, matches: List<JsonObject>) {
+        client().postgrest.rpc("publish_fixtures", buildJsonObject {
+            put("p_competition_id", competitionId)
+            put("p_matches", JsonArray(matches))
+        })
     }
 
     override suspend fun updateMatch(id: String, columns: JsonObject) {
@@ -312,11 +332,16 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
         table("notifications").select { order("created_at", Order.DESCENDING); limit(100) }.decodeList()
 
     override suspend fun markRead(id: String, at: String) {
-        table("notifications").update(buildJsonObject { put("read_at", at) }) { filter { eq("id", id) } }
+        table("notifications").update(buildJsonObject { put("read_at", at) }) {
+            filter { eq("id", id); exact("read_at", null) }
+        }
     }
 
-    override suspend fun markAllRead(at: String) {
-        table("notifications").update(buildJsonObject { put("read_at", at) }) { filter { exact("read_at", null) } }
+    override suspend fun markAllRead(userId: String, at: String) {
+        // A queued read must not mark notifications that arrived after the tap.
+        table("notifications").update(buildJsonObject { put("read_at", at) }) {
+            filter { eq("user_id", userId); exact("read_at", null); lte("created_at", at) }
+        }
     }
 
     override suspend fun prefs(userId: String): PrefsRec? =

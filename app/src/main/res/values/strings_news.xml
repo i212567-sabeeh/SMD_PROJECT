@@ -7,7 +7,13 @@
     <string name="search_tab_leagues">Leagues</string>
     <string name="search_tab_teams">Teams</string>
     <string name="search_tab_players">Players</string>
-    <string name="search_more_filters">More filters</string>
+    <string name="search_city_filter">City</string>
+    <string name="search_position_filter">Player position</string>
+    <string name="search_any_city">Any city</string>
+    <string name="search_any_position">Any position</string>
+    <string name="search_city_picker">City for leagues and players</string>
+    <string name="search_no_filtered_results">No matches for these filters</string>
+    <string name="search_clear_filters">Clear filters</string>
     <string name="search_cd_back">Back</string>
 
 
@@ -38,6 +44,7 @@
 
     <string name="notes_title">Notifications</string>
     <string name="notes_mark_all_read">Mark all read</string>
+    <string name="notes_mark_read">Mark notification read</string>
     <string name="notes_new">New</string>
     <string name="notes_earlier">Earlier</string>
 

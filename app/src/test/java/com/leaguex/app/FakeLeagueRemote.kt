@@ -14,6 +14,7 @@ import com.leaguex.app.data.rows.PrefsRec
 import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.data.rows.TeamPreview
 import com.leaguex.app.data.rows.TeamRec
+import java.time.Instant
 import java.util.UUID
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -136,19 +137,21 @@ class FakeLeagueRemote : LeagueRemote {
     override suspend fun removeMember(teamId: String, playerId: String) = check().let { members.removeAll { it.teamId == teamId && it.playerId == playerId }; Unit }
     override suspend fun profiles(ids: List<String>) = check().let { ids.mapNotNull { profiles[it] } }
 
-    override suspend fun searchCompetitions(query: String, province: String?, city: String?, limit: Int) =
-        check().let {
-            competitions.values.filter {
-                it.name.contains(query.trim(), ignoreCase = true) && (province == null || it.province == province) && (city == null || it.city == city)
-            }.take(limit)
-        }
-    override suspend fun searchTeams(query: String, limit: Int) =
-        check().let { teams.values.filter { it.name.contains(query.trim(), ignoreCase = true) }.take(limit) }
-    override suspend fun searchProfiles(query: String, positions: Collection<String>, province: String?, city: String?, limit: Int) =
+    override suspend fun searchCompetitions(query: String, limit: Int, city: String?) =
+        check().let { competitions.values.filter { it.name.contains(query.trim(), ignoreCase = true) && (city == null || it.city.equals(city, ignoreCase = true)) }.take(limit) }
+    override suspend fun searchTeams(query: String, limit: Int): List<TeamRec> {
+        check()
+        val text = query.trim()
+        return teams.values.filter {
+            it.name.contains(text, ignoreCase = true) || it.shortCode.equals(text, ignoreCase = true)
+        }.take(limit)
+    }
+    override suspend fun searchProfiles(query: String, position: String?, limit: Int, city: String?) =
         check().let {
             profiles.values.filter {
-                it.fullName.contains(query.trim(), ignoreCase = true) && (positions.isEmpty() || it.positions.any { p -> p in positions }) &&
-                    (province == null || it.province == province) && (city == null || it.city == city)
+                it.fullName.contains(query.trim(), ignoreCase = true) &&
+                    (position == null || position in it.positions) &&
+                    (city == null || it.city.equals(city, ignoreCase = true))
             }.take(limit)
         }
 
@@ -174,17 +177,21 @@ class FakeLeagueRemote : LeagueRemote {
     override suspend fun matches(competitionId: String) = check().let { matches.values.filter { it.competitionId == competitionId } }
     override suspend fun match(id: String) = check().let { matches[id] ?: throw NoSuchElementException(id) }
 
-    override suspend fun insertMatches(rows: List<JsonObject>) {
+    override suspend fun publishFixtures(competitionId: String, matches: List<JsonObject>) {
         check()
-        for (row in rows) {
-            val m = MatchRec(
-                id = row.text("id") ?: UUID.randomUUID().toString(), competitionId = row.text("competition_id")!!,
-                round = row.int("round") ?: 1, homeTeamId = row.text("home_team_id"), awayTeamId = row.text("away_team_id"),
-                kickoffAt = row.text("kickoff_at"), venue = row.text("venue"),
-                status = row.text("status") ?: MatchRec.STATUS_SCHEDULED, period = row.text("period") ?: "not_started",
-            )
-            matches[m.id] = m
+        val competition = competitions.getValue(competitionId)
+        if (this.matches.values.none { it.competitionId == competitionId }) {
+            require(matches.isNotEmpty())
+            for (row in matches) {
+                val m = MatchRec(
+                    id = UUID.randomUUID().toString(), competitionId = competitionId,
+                    round = row.int("round") ?: 1, homeTeamId = row.text("home_team_id"), awayTeamId = row.text("away_team_id"),
+                    kickoffAt = row.text("kickoff_at"), venue = row.text("venue"),
+                )
+                this.matches[m.id] = m
+            }
         }
+        if (competition.status == "open") competitions[competitionId] = competition.copy(status = "running")
     }
 
     override suspend fun updateMatch(id: String, columns: JsonObject) {
@@ -238,9 +245,16 @@ class FakeLeagueRemote : LeagueRemote {
     override suspend fun markRead(id: String, at: String) {
         check()
         val i = notifications.indexOfFirst { it.id == id }
-        if (i >= 0) notifications[i] = notifications[i].copy(readAt = at)
+        if (i >= 0 && notifications[i].readAt == null) notifications[i] = notifications[i].copy(readAt = at)
     }
-    override suspend fun markAllRead(at: String) = check().let { notifications.replaceAll { it.copy(readAt = it.readAt ?: at) } }
+    override suspend fun markAllRead(userId: String, at: String) = check().let {
+        val cutoff = Instant.parse(at)
+        notifications.replaceAll { note ->
+            if (note.userId == me && note.userId == userId && note.readAt == null && note.createdAt?.let { Instant.parse(it) <= cutoff } == true) {
+                note.copy(readAt = at)
+            } else note
+        }
+    }
     override suspend fun prefs(userId: String) = check().let { prefs }
     override suspend fun savePrefs(prefs: PrefsRec) = check().let { this.prefs = prefs }
 }

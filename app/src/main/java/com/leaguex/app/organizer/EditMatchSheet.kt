@@ -19,7 +19,6 @@ import com.leaguex.app.kit.showMessage
 import com.leaguex.app.kit.showSheet
 import com.leaguex.app.kit.value
 import java.time.LocalDate
-import java.time.LocalTime
 import kotlinx.coroutines.launch
 
 /**
@@ -33,31 +32,46 @@ fun AppCompatActivity.showEditMatch(match: MatchRec) {
     sheet.awayCrest.crest(match.awayTeamId)
     sheet.match.text = getString(R.string.dashboard_match, Teams.name(match.homeTeamId), Teams.name(match.awayTeamId))
     sheet.notify.root.isVisible = false
-    val at = Dates.parse(match.kickoffAt)?.atZone(Dates.zone)
-    var date: LocalDate = at?.toLocalDate() ?: LocalDate.now(Dates.zone)
-    var time: LocalTime = at?.toLocalTime() ?: LocalTime.of(19, 0)
-    fun showWhen() {
-        val instant = date.atTime(time).atZone(Dates.zone).toInstant()
+    var kickoff = Dates.parse(match.kickoffAt)?.atZone(Dates.zone)?.toLocalDateTime()
+        ?: LocalDate.now(Dates.zone).atTime(19, 0)
+    fun showKickoff() {
+        val instant = kickoff.atZone(Dates.zone).toInstant()
         sheet.date.setText(Dates.day(instant))
         sheet.time.setText(Dates.time(instant))
     }
-    showWhen()
+    showKickoff()
     sheet.court.setText(match.venue.orEmpty(), false)
     for (field in listOf(sheet.date, sheet.time)) {
         field.isFocusable = false
         field.isCursorVisible = false
     }
     sheet.date.setOnClickListener {
-        DatePickerDialog(this, { _, y, m, d -> date = LocalDate.of(y, m + 1, d); showWhen() }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+        DatePickerDialog(
+            this,
+            { _, year, month, day ->
+                kickoff = LocalDate.of(year, month + 1, day).atTime(kickoff.toLocalTime())
+                showKickoff()
+            },
+            kickoff.year, kickoff.monthValue - 1, kickoff.dayOfMonth,
+        ).show()
     }
     sheet.time.setOnClickListener {
-        TimePickerDialog(this, { _, h, min -> time = LocalTime.of(h, min); showWhen() }, time.hour, time.minute, false).show()
+        TimePickerDialog(
+            this,
+            { _, hour, minute ->
+                kickoff = kickoff.toLocalDate().atTime(hour, minute)
+                showKickoff()
+            },
+            kickoff.hour, kickoff.minute, false,
+        ).show()
     }
     val dialog = showSheet(sheet.root)
     sheet.save.setOnClickListener {
         sheet.save.busy(true)
         lifecycleScope.launch {
-            val saved = graph.matches.reschedule(match.id, Dates.iso(date, time), sheet.court.value.ifEmpty { null })
+            val kickoffAt = Dates.iso(kickoff.toLocalDate(), kickoff.toLocalTime())
+            val venue = sheet.court.value.ifEmpty { null }
+            val saved = graph.matches.reschedule(match.id, kickoffAt, venue)
             sheet.save.busy(false)
             when (saved) {
                 is Outcome.Ok -> dialog.dismiss()

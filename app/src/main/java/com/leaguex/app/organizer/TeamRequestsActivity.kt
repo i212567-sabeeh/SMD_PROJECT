@@ -15,6 +15,7 @@ import com.leaguex.app.data.repo.EntryWithTeam
 import com.leaguex.app.data.rows.CompetitionRec
 import com.leaguex.app.data.rows.EntryRec
 import com.leaguex.app.data.rows.ProfileRec
+import com.leaguex.app.data.rows.TeamRec
 import com.leaguex.app.databinding.ActivityTeamRequestsBinding
 import com.leaguex.app.databinding.IncludeRequestCardBinding
 import com.leaguex.app.graph
@@ -46,44 +47,53 @@ class TeamRequestsActivity : LeagueXActivity() {
 
         val g = graph
         combine(g.competitions.observe(id), g.teams.observeEntries(id), g.competitions.observeJoinCode(id)) { c, entries, code -> Triple(c, entries, code) }
-            .flatMapLatest { (c, entries, code) ->
-                g.teams.observePeople(entries.mapNotNull { it.team?.captainId }).let { people ->
-                    combine(people, g.connectivity.online) { captains, _ -> RequestsData(c, entries, captains, code) }
-                }
+            .flatMapLatest { (competition, entries, code) ->
+                val captains = g.teams.observePeople(entries.mapNotNull { it.team?.captainId })
+                combine(captains, g.connectivity.online) { people, _ -> RequestsData(competition, entries, people, code) }
             }
             .show { render(it) }
         refresh({ g.teams.refreshCompetitionTeams(id) }, { g.competitions.refreshJoinCode(id) })
     }
 
     private fun render(d: RequestsData) {
-        val c = d.competition ?: return
-        b.about.text = getString(R.string.requests_about_plain, c.name)
+        val competition = d.competition ?: return
+        b.about.text = getString(R.string.requests_about_plain, competition.name)
         b.code.text = d.code ?: "…"
         b.share.setOnClickListener {
-            val text = getString(R.string.published_share_text, c.name, d.code.orEmpty())
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+            val share = Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, getString(R.string.published_share_text, competition.name, d.code.orEmpty()))
+            startActivity(Intent.createChooser(share, null))
         }
         b.requests.removeAllViews()
-        val pending = d.entries.filter { it.entry.status == EntryRec.STATUS_PENDING && it.team != null }
+        val pending = d.entries.mapNotNull { item ->
+            val team = item.team ?: return@mapNotNull null
+            if (item.entry.status == EntryRec.STATUS_PENDING) item.entry to team else null
+        }
         if (pending.isEmpty()) {
-            val card = IncludeRequestCardBinding.inflate(layoutInflater, b.requests, true)
-            card.crest.isVisible = false
-            card.name.setText(R.string.requests_none)
-            card.meta.setText(R.string.requests_none_body)
-            card.approve.isVisible = false
-            card.decline.isVisible = false
+            showEmptyRequests()
             return
         }
-        val captains = d.captains.associateBy { it.id }
-        for (item in pending) {
-            val team = item.team!!
+        val captains = d.captains.associate { it.id to it.fullName }
+        for ((entry, team) in pending) {
             val card = IncludeRequestCardBinding.inflate(layoutInflater, b.requests, true)
+            val captain = captains[team.captainId] ?: getString(R.string.teams_captain_unknown)
+            val date = Dates.day(entry.requestedAt).orEmpty()
             card.crest.crest(team.id)
             card.name.text = team.name
-            card.meta.text = getString(R.string.requests_meta, captains[team.captainId]?.fullName ?: getString(R.string.teams_captain_unknown), Dates.day(item.entry.requestedAt) ?: "")
-            card.approve.setOnClickListener { act(card.approve, { graph.teams.decideEntry(c.id, team.id, approve = true) }) {} }
-            card.decline.setOnClickListener { act(card.decline, { graph.teams.decideEntry(c.id, team.id, approve = false) }) {} }
+            card.meta.text = getString(R.string.requests_meta, captain, date)
+            card.approve.setOnClickListener { act(card.approve, { graph.teams.decideEntry(competition.id, team.id, approve = true) }) {} }
+            card.decline.setOnClickListener { act(card.decline, { graph.teams.decideEntry(competition.id, team.id, approve = false) }) {} }
         }
+    }
+
+    private fun showEmptyRequests() {
+        val card = IncludeRequestCardBinding.inflate(layoutInflater, b.requests, true)
+        card.crest.isVisible = false
+        card.name.setText(R.string.requests_none)
+        card.meta.setText(R.string.requests_none_body)
+        card.approve.isVisible = false
+        card.decline.isVisible = false
     }
 
     /** Add a team yourself: find an existing team by name, and it's in straight away. */
@@ -96,23 +106,27 @@ class TeamRequestsActivity : LeagueXActivity() {
                 lifecycleScope.launch {
                     when (val found = graph.teams.searchTeams(field.text.toString())) {
                         is Outcome.Failed -> b.root.showMessage(found.failure.message(this@TeamRequestsActivity))
-                        is Outcome.Ok -> {
-                            val teams = found.value
-                            if (teams.isEmpty()) {
-                                b.root.showMessage(getString(R.string.requests_none_found))
-                                return@launch
-                            }
-                            MaterialAlertDialogBuilder(this@TeamRequestsActivity)
-                                .setTitle(R.string.requests_add)
-                                .setItems(teams.map { "${it.name} (${it.shortCode})" }.toTypedArray()) { _, i ->
-                                    act(null, { graph.teams.addTeam(id, teams[i].id) }) { b.root.showMessage(getString(R.string.requests_added, teams[i].name)) }
-                                }
-                                .show()
-                        }
+                        is Outcome.Ok -> chooseTeamToAdd(found.value)
                     }
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun chooseTeamToAdd(teams: List<TeamRec>) {
+        if (teams.isEmpty()) {
+            b.root.showMessage(getString(R.string.requests_none_found))
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.requests_add)
+            .setItems(teams.map { "${it.name} (${it.shortCode})" }.toTypedArray()) { _, index ->
+                val team = teams[index]
+                act(null, { graph.teams.addTeam(id, team.id) }) {
+                    b.root.showMessage(getString(R.string.requests_added, team.name))
+                }
+            }
             .show()
     }
 }

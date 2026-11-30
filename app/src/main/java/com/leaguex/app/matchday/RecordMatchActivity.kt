@@ -222,12 +222,34 @@ class RecordMatchActivity : LeagueXActivity() {
     }
 
     /** The players to pick from for a team: its line-up, or its squad when no line-up was set. */
-    private fun playersOf(r: Recording, team: String?): List<Pair<String, String>> {
-        val names = r.people.associate { it.id to it.fullName }
+    private fun playersOf(r: Recording, team: String?, squadOnly: Boolean = false): List<String> {
         val lineup = r.lineups.filter { it.teamId == team }.map { it.playerId }
-        val ids = lineup.ifEmpty { r.members.filter { it.teamId == team && it.status == MemberRec.STATUS_ACTIVE }.map { it.playerId } }
-        return ids.map { it to (names[it] ?: getString(R.string.record_player)) }
+        if (!squadOnly && lineup.isNotEmpty()) return lineup
+        return r.members.filter { it.teamId == team && it.status == MemberRec.STATUS_ACTIVE }.map { it.playerId }
     }
+
+    private fun fillPlayers(r: Recording, team: String?, field: IncludePlayerPickBinding, squadOnly: Boolean = false) {
+        val names = r.people.associate { it.id to it.fullName }
+        val numbers = r.members.filter { it.teamId == team }.associate { it.playerId to it.shirtNumber }
+        val ids = playersOf(r, team, squadOnly)
+        val labels = ids.map { id ->
+            val name = names[id]?.takeIf { it.isNotBlank() } ?: getString(R.string.record_player)
+            numbers[id]?.let { getString(R.string.record_player_with_number, it, name) } ?: name
+        }
+        val counts = labels.groupingBy { it }.eachCount()
+        val dropdown = field.dropdown
+        dropdown.tag = null
+        dropdown.setText("", false)
+        dropdown.setSimpleItems(labels.mapIndexed { index, label ->
+            if (counts.getValue(label) > 1) getString(R.string.record_player_choice, label, index + 1) else label
+        }.toTypedArray())
+        dropdown.setOnItemClickListener { _, _, position, _ ->
+            dropdown.tag = ids.getOrNull(position)
+        }
+    }
+
+    private val IncludePlayerPickBinding.selectedPlayerId: String?
+        get() = dropdown.tag as? String
 
     private fun minuteNow(r: Recording): String {
         val clock = r.match.clock()
@@ -253,19 +275,11 @@ class RecordMatchActivity : LeagueXActivity() {
 
     /** Lists one team's players in each of [fields], clearing what was picked. */
     private fun fillTeam(r: Recording, home: Boolean, vararg fields: IncludePlayerPickBinding) {
-        val names = playersOf(r, if (home) r.match.homeTeamId else r.match.awayTeamId).map { it.second }.toTypedArray()
-        fields.forEach {
-            it.dropdown.setText("", false)
-            it.dropdown.setSimpleItems(names)
-        }
+        val teamId = if (home) r.match.homeTeamId else r.match.awayTeamId
+        fields.forEach { fillPlayers(r, teamId, it) }
     }
 
     private fun other(r: Recording, team: String?) = if (team == r.match.homeTeamId) r.match.awayTeamId else r.match.homeTeamId
-
-    private fun playerIn(r: Recording, team: String?, field: IncludePlayerPickBinding): String? {
-        val name = field.dropdown.text.toString()
-        return playersOf(r, team).firstOrNull { it.second == name }?.first
-    }
 
     private fun goalSheet(home: Boolean) {
         val r = rec ?: return
@@ -277,8 +291,7 @@ class RecordMatchActivity : LeagueXActivity() {
         // An own goal counts for the picked team, scored by one of the other team's players.
         val scorerTeam = { if (s.ownGoal.isChecked) other(r, team()) else team() }
         val fillScorers = {
-            s.scorer.dropdown.setText("", false)
-            s.scorer.dropdown.setSimpleItems(playersOf(r, scorerTeam()).map { it.second }.toTypedArray())
+            fillPlayers(r, scorerTeam(), s.scorer)
             s.assist.root.isVisible = !s.ownGoal.isChecked
         }
         s.ownGoal.setOnCheckedChangeListener { _, _ -> fillScorers() }
@@ -287,14 +300,14 @@ class RecordMatchActivity : LeagueXActivity() {
         s.minute.value.setText(minuteNow(r))
         val sheet = showSheet(s.root)
         s.save.setOnClickListener {
-            val scorer = playerIn(r, scorerTeam(), s.scorer) ?: return@setOnClickListener s.scorer.dropdown.setError(getString(R.string.record_need_player))
+            val scorer = s.scorer.selectedPlayerId ?: return@setOnClickListener s.scorer.dropdown.setError(getString(R.string.record_need_player))
             val (minute, added) = parseMinute(s.minute.value.text.toString()) ?: (0 to 0)
             val note = when {
                 s.ownGoal.isChecked -> EventRec.NOTE_OWN_GOAL
                 s.penalty.isChecked -> EventRec.NOTE_PENALTY
                 else -> null
             }
-            val assist = if (s.ownGoal.isChecked) null else playerIn(r, team(), s.assist)
+            val assist = if (s.ownGoal.isChecked) null else s.assist.selectedPlayerId
             record(r, EventRec(UUID.randomUUID().toString(), id, EventRec.GOAL, team(), scorer, assist, minute = minute, addedMinute = added, note = note, recordedAt = Instant.now().toString()), R.string.record_label_goal)
             sheet.dismiss()
         }
@@ -318,7 +331,7 @@ class RecordMatchActivity : LeagueXActivity() {
         s.minute.value.setText(minuteNow(r))
         val sheet = showSheet(s.root)
         s.save.setOnClickListener {
-            val player = playerIn(r, team(), s.player) ?: return@setOnClickListener s.player.dropdown.setError(getString(R.string.record_need_player))
+            val player = s.player.selectedPlayerId ?: return@setOnClickListener s.player.dropdown.setError(getString(R.string.record_need_player))
             val (minute, added) = parseMinute(s.minute.value.text.toString()) ?: (0 to 0)
             record(r, EventRec(UUID.randomUUID().toString(), id, if (yellow) EventRec.YELLOW else EventRec.RED, team(), player, minute = minute, addedMinute = added, recordedAt = Instant.now().toString()), if (yellow) R.string.record_label_yellow else R.string.record_label_red)
             sheet.dismiss()
@@ -333,22 +346,15 @@ class RecordMatchActivity : LeagueXActivity() {
         s.playerOn.label.setText(R.string.sub_on)
         val team = teamPick(r, s.team, home, s.playerOff, s.playerOn)
         // Anyone in the squad can come on, not only the line-up.
-        val squadNames = { teamId: String? ->
-            val names = r.people.associate { it.id to it.fullName }
-            r.members.filter { it.teamId == teamId && it.status == MemberRec.STATUS_ACTIVE }.map { it.playerId to (names[it.playerId] ?: getString(R.string.record_player)) }
-        }
-        val fillOn = {
-            s.playerOn.dropdown.setText("", false)
-            s.playerOn.dropdown.setSimpleItems(squadNames(team()).map { it.second }.toTypedArray())
-        }
+        val fillOn = { fillPlayers(r, team(), s.playerOn, squadOnly = true) }
         fillOn()
         s.team.home.setOnCheckedChangeListener { _, on -> if (on) { fillTeam(r, true, s.playerOff); fillOn() } }
         s.team.away.setOnCheckedChangeListener { _, on -> if (on) { fillTeam(r, false, s.playerOff); fillOn() } }
         s.minute.value.setText(minuteNow(r))
         val sheet = showSheet(s.root)
         s.save.setOnClickListener {
-            val off = playerIn(r, team(), s.playerOff) ?: return@setOnClickListener s.playerOff.dropdown.setError(getString(R.string.record_need_player))
-            val on = squadNames(team()).firstOrNull { it.second == s.playerOn.dropdown.text.toString() }?.first
+            val off = s.playerOff.selectedPlayerId ?: return@setOnClickListener s.playerOff.dropdown.setError(getString(R.string.record_need_player))
+            val on = s.playerOn.selectedPlayerId
                 ?: return@setOnClickListener s.playerOn.dropdown.setError(getString(R.string.record_need_player))
             val (minute, added) = parseMinute(s.minute.value.text.toString()) ?: (0 to 0)
             record(r, EventRec(UUID.randomUUID().toString(), id, EventRec.SUB, team(), off, playerOnId = on, minute = minute, addedMinute = added, recordedAt = Instant.now().toString()), R.string.record_label_sub)

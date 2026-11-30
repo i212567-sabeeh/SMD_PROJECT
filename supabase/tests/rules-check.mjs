@@ -61,7 +61,7 @@ const rows = async (u, path) => {
 const organizer = await signIn("organizer");
 const captain = await signIn("captain");
 const player = await signIn("player");
-const made = { competition: null, team: null, upload: null };
+const made = { competition: null, team: null, awayTeam: null, upload: null };
 
 try {
   // 1. An organizer creates a league and gets a join code.
@@ -112,8 +112,27 @@ try {
   check("contacts", playerSeesCaptain.length === 0 && captainSeesPlayer.length === 1 && organizerSeesPlayer.length === 1,
     `${playerSeesCaptain.length}/${captainSeesPlayer.length}/${organizerSeesPlayer.length}`);
 
-  // 9. The same event uploaded twice is one row, and the score follows the goals.
-  const match = (await rest(organizer, "POST", "matches", { competition_id: competition.id, round: 1, home_team_id: team.id }, "return=representation")).json?.[0];
+  // 9. The organizer can publish once. Invalid batches are rolled back, and retrying keeps the same fixtures.
+  const away = (await rest(captain, "POST", "teams", { name: "Rules Check Away", short_code: "RCA" }, "return=representation")).json?.[0];
+  made.awayTeam = away?.id;
+  await rest(organizer, "POST", "competition_teams", { competition_id: competition.id, team_id: away?.id, status: "approved" });
+  const fixture = { round: 1, home_team_id: team.id, away_team_id: away?.id, venue: "Court 1" };
+  const args = { p_competition_id: competition.id, p_matches: [fixture] };
+  const schedule = () => rows(organizer, `matches?competition_id=eq.${competition.id}`);
+  const status = async () => (await rows(organizer, `competitions?id=eq.${competition.id}`))[0]?.status;
+  const denied = await rpc(player, "publish_fixtures", args);
+  check("only the organizer can publish fixtures", denied.status >= 400 && (await schedule()).length === 0);
+  const invalid = await rpc(organizer, "publish_fixtures", { ...args, p_matches: [fixture, fixture] });
+  check("invalid fixture batches roll back", invalid.status >= 400 && (await schedule()).length === 0 && (await status()) === "open");
+  const results = await Promise.all([
+    rpc(organizer, "publish_fixtures", args),
+    rpc(organizer, "publish_fixtures", args),
+  ]);
+  const fixtures = await schedule();
+  check("fixture publication is atomic and safe to retry", results.every((r) => r.status < 300) && fixtures.length === 1 && (await status()) === "running");
+
+  // The same event uploaded twice is one row, and the score follows the goals.
+  const match = fixtures[0];
   const goal = { id: crypto.randomUUID(), match_id: match?.id, kind: "goal", team_id: team.id, player_id: player.id, minute: 6, recorded_at: new Date().toISOString() };
   await rest(organizer, "POST", "match_events", goal, "resolution=ignore-duplicates");
   await rest(organizer, "POST", "match_events", goal, "resolution=ignore-duplicates");
@@ -173,6 +192,7 @@ try {
   if (made.upload) results.push((await call(captain.token, "DELETE", `/storage/v1/object/photos/${made.upload}`)).status);
   if (made.competition) results.push((await rest(organizer, "DELETE", `competitions?id=eq.${made.competition}`)).status);
   if (made.team) results.push((await rest(captain, "DELETE", `teams?id=eq.${made.team}`)).status);
+  if (made.awayTeam) results.push((await rest(captain, "DELETE", `teams?id=eq.${made.awayTeam}`)).status);
   const left = made.competition ? (await rows(organizer, `competitions?id=eq.${made.competition}`)).length : 0;
   check("cleanup", results.every((s) => s < 300) && left === 0, results.join("/"));
 }

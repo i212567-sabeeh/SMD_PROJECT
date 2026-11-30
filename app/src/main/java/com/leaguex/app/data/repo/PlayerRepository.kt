@@ -1,6 +1,8 @@
 package com.leaguex.app.data.repo
 
+import androidx.room.withTransaction
 import com.leaguex.app.data.Outcome
+import com.leaguex.app.data.sync.OutboxItem
 import com.leaguex.app.data.attempt
 import com.leaguex.app.data.local.LocalDb
 import com.leaguex.app.data.net.Connectivity
@@ -75,9 +77,13 @@ class PlayerRepository(
         db.teams().upsert(*remote.teams(members.map { it.teamId }.distinct()).toTypedArray())
         val waiting = (db.outbox().entityIds() + db.outbox().matchIds()).toSet()
         val events = remote.eventsOfPlayer(playerId).filter { it.id !in waiting }
+        val editingLineups = db.outbox().matchIdsOfKind(OutboxItem.LINEUPS).toSet()
         val lineups = remote.lineupsOfPlayer(playerId)
         db.events().upsert(*events.toTypedArray())
-        db.lineups().upsert(*lineups.toTypedArray())
+        db.withTransaction {
+            val stillEditing = editingLineups + db.outbox().matchIdsOfKind(OutboxItem.LINEUPS)
+            db.lineups().upsert(*lineups.filter { it.matchId !in stillEditing }.toTypedArray())
+        }
         val matches = remote.matchesByIds((events.map { it.matchId } + lineups.map { it.matchId }).distinct())
         db.matches().upsert(*matches.filter { it.id !in waiting }.toTypedArray())
     }

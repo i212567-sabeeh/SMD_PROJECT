@@ -63,9 +63,13 @@ class RecordMatchTest {
     }
 
     @Test
-    fun anOfflineGoalWaitsToUpload() {
+    fun anOfflineGoalForTheSelectedPlayerWaitsToUpload() {
         (app.graph.connectivity as FakeConnectivity).state.value = false
         MatchDay.seed(app)
+        runBlocking {
+            app.graph.db.members().upsert(MemberRec(MatchDay.HOME, "p1", 9), MemberRec(MatchDay.HOME, "p3", 11))
+            app.graph.db.people().upsert(ProfileRec("p3", fullName = "Zain Abbas"))
+        }
         val screen = MatchDay.open(app)
         val kickOff = screen.findViewById<TextView>(R.id.startSecond)
         assertTrue("Kick off shows", TestViews.waitFor { kickOff.isVisible && kickOff.text == app.getString(R.string.record_kick_off) })
@@ -76,7 +80,10 @@ class RecordMatchTest {
         goal.performClick()
         TestViews.idle()
         val sheet = sheet()!!.window!!.decorView
-        sheet.findViewById<View>(R.id.scorer).findViewById<AutoCompleteTextView>(R.id.dropdown).setText("Zain Abbas", false)
+        val scorer = sheet.findViewById<View>(R.id.scorer).findViewById<AutoCompleteTextView>(R.id.dropdown)
+        val selection = (0 until scorer.adapter.count).first { scorer.adapter.getItem(it) == "#11 Zain Abbas" }
+        scorer.setText("#11 Zain Abbas", false)
+        scorer.onItemClickListener.onItemClick(null, null, selection, selection.toLong())
         sheet.findViewById<View>(R.id.save).performClick()
 
         assertTrue("the goal waits to upload: ${MatchDay.shown(screen)}", TestViews.waitFor { MatchDay.shown(screen).contains(app.getString(R.string.row_waiting_to_upload)) })
@@ -85,6 +92,9 @@ class RecordMatchTest {
         val outbox = runBlocking { app.graph.db.outbox().observe().first() }
         assertEquals("one goal waits in the outbox", 1, outbox.count { it.kind == OutboxItem.EVENT_INSERT })
         assertEquals("nothing reached the server", 0, app.graph.fakes.league.eventUploads.size)
+        assertEquals("the selected player scored", "p3", runBlocking {
+            app.graph.db.events().of(MatchDay.MATCH).single { it.kind == EventRec.GOAL }.playerId
+        })
         val saved = runBlocking { app.graph.db.matches().get(MatchDay.MATCH)!! }
         assertEquals(1, saved.homeScore)
         assertEquals(MatchRec.STATUS_LIVE, saved.status)

@@ -104,9 +104,14 @@ class TeamRepository(
 
     /** A competition's entries and the teams in them, with their squads (for line-ups and the Teams tab). */
     suspend fun refreshCompetitionTeams(competitionId: String): Outcome<Unit> = attempt(connectivity) {
+        val entries = refreshEntries(competitionId)
+        loadTeams(entries.map { it.teamId }.distinct())
+    }
+
+    private suspend fun refreshEntries(competitionId: String): List<EntryRec> {
         val entries = remote.entries(competitionId)
         db.entries().replaceFor(competitionId, entries)
-        loadTeams(entries.map { it.teamId }.distinct())
+        return entries
     }
 
     private suspend fun loadTeams(teamIds: List<String>) {
@@ -163,13 +168,13 @@ class TeamRepository(
     suspend fun decideEntry(competitionId: String, teamId: String, approve: Boolean): Outcome<Unit> = attempt(connectivity) {
         val status = if (approve) EntryRec.STATUS_APPROVED else EntryRec.STATUS_DECLINED
         remote.decideEntry(competitionId, teamId, status)
-        db.entries().replaceFor(competitionId, remote.entries(competitionId))
+        refreshEntries(competitionId)
     }
 
     /** An organizer enters an existing team straight away. */
     suspend fun addTeam(competitionId: String, teamId: String): Outcome<Unit> = attempt(connectivity) {
         remote.addTeam(competitionId, teamId)
-        db.entries().replaceFor(competitionId, remote.entries(competitionId))
+        refreshEntries(competitionId)
         loadTeams(listOf(teamId))
     }
 

@@ -55,7 +55,7 @@ class AppGraph(
     val search: SearchRepository by lazy { SearchRepository(remotes.league, db, connectivity) }
     val players: PlayerRepository by lazy { PlayerRepository(remotes.league, remotes.profiles, db, connectivity) }
     val announcements: AnnouncementRepository by lazy { AnnouncementRepository(remotes.league, db, connectivity, auth) }
-    val notifications: NotificationRepository by lazy { NotificationRepository(remotes.league, db, connectivity, auth) }
+    val notifications: NotificationRepository by lazy { NotificationRepository(remotes.league, db, connectivity, auth, requestSync) }
 
     /** Push topics for this phone, kept in step with what the signed-in person follows and wants to hear. */
     val topics: TopicSync by lazy { TopicSync(FirebaseTopics(context), context.getSharedPreferences("push", Context.MODE_PRIVATE)) }

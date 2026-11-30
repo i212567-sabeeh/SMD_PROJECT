@@ -12,6 +12,7 @@ import com.leaguex.app.data.repo.AnnouncementRepository
 import com.leaguex.app.data.repo.AuthRepository
 import com.leaguex.app.data.rows.AnnouncementRec
 import com.leaguex.app.data.rows.NotificationRec
+import com.leaguex.app.data.sync.OutboxItem
 import com.leaguex.app.league.MatchActivity
 import com.leaguex.app.news.NotificationsActivity
 import kotlinx.coroutines.flow.first
@@ -75,10 +76,40 @@ class NotificationsTest {
 
         row.performClick()
         assertTrue("it is read", TestViews.waitFor { runBlocking { app.graph.db.notifications().observeAll().first() }.single().readAt != null })
+        runBlocking { app.graph.sync.runOnce() }
         assertTrue("and on the backend", league.notifications.single().readAt != null)
         val opened = shadowOf(app).nextStartedActivity
         assertEquals(MatchActivity::class.java.name, opened?.component?.className)
         assertEquals("m1", opened?.getStringExtra(Extras.ID))
+    }
+
+    @Test
+    fun offlineReadsSurviveRefreshAndLeaveNewNotificationsUnread() = runBlocking {
+        val graph = app.graph
+        graph.fakes.auth.signedInAs = "me"
+        val league = graph.fakes.league
+        val connectivity = graph.connectivity as FakeConnectivity
+        val saved = java.time.Instant.now().minusSeconds(60).toString()
+        val first = NotificationRec("n1", "me", "goal", "Goal", "Scored", createdAt = saved)
+        val second = first.copy(id = "n2")
+        league.notifications += listOf(first, second)
+        graph.notifications.refresh()
+        connectivity.state.value = false
+        graph.notifications.markRead("n1", "Mark notification read", "Goal")
+        graph.notifications.markAllRead("Mark all read")
+        assertTrue(league.notifications.all { it.readAt == null })
+        val bulkRead = graph.db.outbox().ofKind(OutboxItem.NOTIFICATIONS_READ).single()
+        assertEquals("me", bulkRead.entityId)
+
+        val late = first.copy(id = "n3", createdAt = java.time.Instant.now().plusSeconds(60).toString())
+        league.notifications += late
+        connectivity.state.value = true
+        graph.notifications.refresh()
+        assertEquals(setOf("n1", "n2"), graph.notifications.observe().first().filter { it.readAt != null }.map { it.id }.toSet())
+        graph.sync.runOnce()
+        graph.notifications.refresh()
+        assertEquals(setOf("n1", "n2"), league.notifications.filter { it.readAt != null }.map { it.id }.toSet())
+        assertEquals("n3", graph.notifications.observe().first().single { it.readAt == null }.id)
     }
 }
 

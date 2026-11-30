@@ -133,6 +133,8 @@
     <string name="record_first_half">1st half</string>
     <string name="record_full_time">Full time</string>
     <string name="record_player">Player</string>
+    <string name="record_player_with_number">#%1$d %2$s</string>
+    <string name="record_player_choice">%1$s (%2$d)</string>
     <string name="record_need_player">Pick a player</string>
     <string name="record_own_goal">Own goal</string>
     <string name="record_penalty">Penalty</string>

@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -92,5 +93,23 @@ class SupabaseRequestsTest {
         val row = body(sent.single())
         assertEquals(setOf("competition_id", "team_id", "status"), row.keys)
         assertFalse("requested_at has a default", "requested_at" in sent.single().url.encodedQuery)
+    }
+
+    @Test
+    fun teamSearchCombinesNameAndExactCodeForCodeShapedQueries() = runTest {
+        remote.searchTeams(" r4l ", 20)
+        val params = sent.single().url.parameters
+        val filters = params["or"].orEmpty()
+        assertTrue(filters.contains("name.ilike.%r4l%"))
+        assertTrue(filters.contains("short_code.eq.R4L"))
+        assertEquals("20", params["limit"])
+    }
+
+    @Test
+    fun teamNameSearchWithPunctuationUsesTheNameFilter() = runTest {
+        remote.searchTeams("A,B", 20)
+        val params = sent.single().url.parameters
+        assertEquals(null, params["or"])
+        assertEquals("ilike.%A,B%", params["name"])
     }
 }

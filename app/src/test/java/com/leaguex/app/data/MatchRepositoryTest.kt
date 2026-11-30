@@ -9,6 +9,8 @@ import com.leaguex.app.FakeLeagueRemote
 import com.leaguex.app.FakeProfileRemote
 import com.leaguex.app.data.local.LocalDb
 import com.leaguex.app.data.repo.MatchRepository
+import com.leaguex.app.data.repo.NewMatch
+import com.leaguex.app.data.rows.CompetitionRec
 import com.leaguex.app.data.rows.EventRec
 import com.leaguex.app.data.rows.LineupRec
 import com.leaguex.app.data.rows.MatchRec
@@ -119,5 +121,41 @@ class MatchRepositoryTest {
         // Another phone removed the match's only event.
         matches.refreshCompetition("c1")
         assertTrue("the ghost goal is gone: ${localEvents()}", localEvents().isEmpty())
+    }
+
+    @Test
+    fun aRefreshKeepsTheLocalLineupUntilItUploads() = runTest {
+        val previous = LineupRec("m1", "p1", "t1")
+        val updated = LineupRec("m1", "p2", "t1")
+        league.matches["m1"] = match
+        league.lineups += previous
+        matches.refreshMatch("m1")
+        assertEquals(listOf(previous), db.lineups().of("m1"))
+
+        connectivity.state.value = false
+        matches.saveLineups("m1", listOf(updated), "Lineup", "Match day")
+        connectivity.state.value = true
+        matches.refreshMatch("m1")
+        assertEquals(listOf(previous), league.lineups)
+        assertEquals(listOf(updated), db.lineups().of("m1"))
+
+        sync.runOnce()
+        matches.refreshMatch("m1")
+        assertEquals(listOf(updated), league.lineups)
+        assertEquals(listOf(updated), db.lineups().of("m1"))
+        assertTrue(db.outbox().pending().isEmpty())
+    }
+
+    @Test
+    fun retryingFixturePublicationKeepsThePublishedSchedule() = runTest {
+        league.competitions["c1"] = CompetitionRec("c1", name = "United", organizerId = "me")
+        val original = NewMatch(1, "t1", "t2", null, "Court 1")
+
+        assertTrue(matches.saveFixtures("c1", listOf(original)) is Outcome.Ok)
+        val first = league.matches.values.single()
+        assertTrue(matches.saveFixtures("c1", listOf(original.copy(venue = "Court 2"))) is Outcome.Ok)
+        assertEquals(listOf(first), league.matches.values.toList())
+        assertEquals(listOf(first), matches.observeCompetition("c1").first())
+        assertEquals("running", db.competitions().observe("c1").first()?.status)
     }
 }

@@ -39,6 +39,8 @@ data class OutboxItem(
         const val PROFILE = "profile"
         const val CONTACTS = "contacts"
         const val PHOTO = "photo"
+        const val NOTIFICATION_READ = "notification_read"
+        const val NOTIFICATIONS_READ = "notifications_read"
     }
 }
 
@@ -61,6 +63,15 @@ interface OutboxDao {
 
     @Query("DELETE FROM outbox WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("UPDATE outbox SET attempts = attempts + 1, state = :state, lastError = :error WHERE id = :id")
+    suspend fun recordFailure(id: String, state: String, error: String?)
+
+    @Query("SELECT matchId FROM outbox WHERE kind = :kind AND matchId IS NOT NULL")
+    suspend fun matchIdsOfKind(kind: String): List<String>
+
+    @Query("DELETE FROM outbox WHERE kind = :kind AND matchId = :matchId")
+    suspend fun deleteChangesForMatch(kind: String, matchId: String)
 
     /** Drops waiting changes of [kind] for [matchId] that a newer one replaces (only the latest clock state matters). */
     @Query("DELETE FROM outbox WHERE kind = :kind AND matchId = :matchId AND state = 'pending'")

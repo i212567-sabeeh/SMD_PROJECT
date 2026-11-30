@@ -2,7 +2,7 @@ package com.leaguex.app.data
 
 /**
  * Pakistan's provinces and territories with their main cities, for the province and city pickers on profiles and
- * competitions, and for Search's place filter.
+ * competitions and the city filter in search.
  */
 object Places {
 

@@ -1,10 +1,12 @@
 package com.leaguex.app
 
+import android.os.Looper
 import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.EditText
 import androidx.core.view.children
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.leaguex.app.data.rows.ProfileRec
@@ -14,18 +16,24 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.leaguex.app.FlowHarness.open
 import com.leaguex.app.captains.RegisterTeamActivity
+import com.leaguex.app.data.rows.CompetitionRec
+import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.domain.CompetitionDraft
 import com.leaguex.app.domain.TeamDraft
 import com.leaguex.app.home.HomeActivity
 import com.leaguex.app.league.MatchesActivity
 import com.leaguex.app.league.StandingsActivity
 import com.leaguex.app.news.TeamsActivity
+import com.leaguex.app.news.SearchActivity
+import java.time.Duration
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.Shadows.shadowOf
 
 /** EmptyTabsTest and RegisterTeamTest: screens drawn from the phone's copy and the fake backend. */
 @RunWith(AndroidJUnit4::class)
@@ -87,44 +95,26 @@ class LeagueScreensTest {
         assertTrue("nothing matches", TestViews.waitFor { screen.findViewById<android.view.View>(R.id.emptyArea).isVisible })
     }
 
-    /** 11 Filters: a city and a position narrow the search with no name typed; the chips say what's on; Clear filters resets. */
     @Test
-    fun filtersNarrowSearchToAPlaceAndAPosition() {
+    fun duplicateSearchResultsOpenTheExactLeagueAndPlayerTapped() {
         (app.graph.connectivity as FakeConnectivity).state.value = false
         runBlocking {
-            app.graph.db.people().upsert(
-                ProfileRec("p1", fullName = "Zain Abbas", positions = listOf("Forward"), province = "Punjab", city = "Lahore"),
-                ProfileRec("p2", fullName = "Hamza Ali", positions = listOf("Defender"), province = "Punjab", city = "Lahore"),
-                ProfileRec("p3", fullName = "Usman Tariq", positions = listOf("Forward"), province = "Sindh", city = "Karachi"),
+            app.graph.db.competitions().upsert(
+                CompetitionRec("c1", name = "United", organizerId = "me"),
+                CompetitionRec("c2", name = "United", organizerId = "me"),
             )
+            app.graph.db.people().upsert(ProfileRec("p1", fullName = "United"), ProfileRec("p2", fullName = "United"))
         }
-        val screen = open(com.leaguex.app.news.SearchActivity::class)
-        val city = screen.findViewById<Chip>(R.id.city)
-        val position = screen.findViewById<Chip>(R.id.position)
-        assertTrue("the filter chips show", city.isShown && position.isShown)
-        assertEquals(app.getString(R.string.search_filter_place), city.text.toString())
-        assertFalse("no filter is on yet", city.isChecked || position.isChecked)
-
-        screen.findViewById<android.view.View>(R.id.moreFilters).performClick()
-        val sheet = requireNotNull(FlowHarness.sheet()) { "the Filters sheet opens" }
-        sheet.findViewById<AutoCompleteTextView>(R.id.city).setText("Lahore", false)
-        sheet.findViewById<ChipGroup>(R.id.positions).children.filterIsInstance<Chip>().first { it.text == "Forward" }.isChecked = true
-        sheet.findViewById<android.view.View>(R.id.show).performClick()
-
-        val text = { TestViews.textOf(screen.window.decorView) }
-        assertTrue("only Lahore's forward", TestViews.waitFor { text().contains("Zain Abbas") && !text().contains("Hamza Ali") && !text().contains("Usman Tariq") })
-        assertEquals("Lahore", city.text.toString())
-        assertEquals("Forward", position.text.toString())
-        assertTrue(city.isChecked && position.isChecked)
-
-        screen.findViewById<android.view.View>(R.id.position).performClick()
-        val again = requireNotNull(FlowHarness.sheet()) { "a chip opens the sheet too" }
-        again.findViewById<ChipGroup>(R.id.positions).children.filterIsInstance<Chip>().forEach { it.isChecked = it.text == "Goalkeeper" }
-        again.findViewById<android.view.View>(R.id.show).performClick()
-        assertTrue("no goalkeeper in Lahore", TestViews.waitFor { screen.findViewById<android.view.View>(R.id.emptyArea).isVisible })
-        assertTrue(text().contains(app.getString(R.string.search_clear_filters)))
-        screen.findViewById<android.view.View>(R.id.empty).findViewById<Button>(R.id.button).performClick()
-        assertTrue("Clear filters turns them off", TestViews.waitFor { !city.isChecked && !position.isChecked && !screen.findViewById<android.view.View>(R.id.emptyArea).isVisible })
-        assertEquals(app.getString(R.string.search_filter_place), city.text.toString())
+        val screen = open(SearchActivity::class)
+        screen.findViewById<EditText>(R.id.query).setText("united")
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+        val list = screen.findViewById<RecyclerView>(R.id.list)
+        assertTrue(TestViews.waitFor { list.childCount == 4 })
+        fun tap(index: Int): String? {
+            list.getChildAt(index).performClick()
+            return shadowOf(app).nextStartedActivity?.getStringExtra(Extras.ID)
+        }
+        assertEquals(setOf("c1", "c2"), setOf(tap(0), tap(1)))
+        assertEquals(setOf("p1", "p2"), setOf(tap(2), tap(3)))
     }
 }
