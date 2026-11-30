@@ -36,7 +36,7 @@ class NotificationsActivity : LeagueXActivity() {
         b.top.title.setText(R.string.notes_title)
         b.top.actionText.isVisible = true
         b.top.actionText.setText(R.string.notes_mark_all_read)
-        b.top.actionText.setOnClickListener { lifecycleScope.launch { graph.notifications.markAllRead() } }
+        b.top.actionText.setOnClickListener { lifecycleScope.launch { graph.notifications.markAllRead(getString(R.string.notes_mark_all_read)) } }
 
         graph.notifications.observe().show { all ->
             val fresh = all.filter { it.readAt == null }
@@ -63,7 +63,7 @@ class NotificationsActivity : LeagueXActivity() {
     )
 
     private fun open(n: NotificationRec) {
-        lifecycleScope.launch { graph.notifications.markRead(n.id) }
+        lifecycleScope.launch { graph.notifications.markRead(n.id, getString(R.string.notes_mark_read), n.title) }
         notificationTarget(n)?.let(::startActivity)
     }
 }

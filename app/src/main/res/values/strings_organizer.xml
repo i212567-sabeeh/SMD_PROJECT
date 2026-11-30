@@ -95,6 +95,7 @@
     <string name="fixtures_preview">Preview: matchday 1, %1$s</string>
     <string name="fixtures_matchdays">%1$d matchdays</string>
     <string name="fixtures_publish">Publish fixtures</string>
+    <string name="fixtures_finish_publishing">Finish publishing fixtures</string>
 
 
 

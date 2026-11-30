@@ -9,9 +9,9 @@ even with no signal. Everyone else follows the scores, the table, player stats, 
 | Requirement | How LeagueX does it |
 |---|---|
 | Sign up and log in | Email and password through Supabase Auth. A 6-digit code confirms the email, and another resets a forgotten password. |
-| Lists and search boxes | Leagues, fixtures, results, tables, squads, announcements and notifications are lists. Search finds leagues, teams and players by name as you type, online or offline. |
+| Lists and search boxes | Leagues, fixtures, results, tables, squads, announcements and notifications are lists. Search finds leagues, teams and players by name, with city filters for leagues and players and position filters for players. It also searches cached data offline. |
 | Data stored on the phone | Everything the app loads is kept in a Room database, so every screen shows saved data straight away and with no connection. |
-| Upload when back online | Changes made offline wait in an outbox: goals, cards, substitutions, the match clock, line-ups, profile edits and a new profile photo. WorkManager uploads them, oldest first, as soon as there's a connection, even if the app is closed. **Sync status** shows what's waiting and lets you retry anything refused. |
+| Upload when back online | Changes made offline wait in an outbox: goals, cards, substitutions, the match clock, line-ups, notification read status, profile edits and a new profile photo. WorkManager uploads them, oldest first, as soon as there's a connection, even if the app is closed. **Sync status** shows what's waiting and lets you retry anything refused. |
 | Data stored in the cloud | Supabase: Postgres with row-level security on every table, plus Auth and Storage. |
 | Images over web APIs | Profile photos, team logos and league banners are shrunk on the phone, sent to Supabase Storage's web API with a POST, and shown with a GET of their public address. Coil keeps a copy, so pictures you've seen still show offline. |
 | Push notifications | The database writes each notification and sends it through an Edge Function to Firebase Cloud Messaging topics. Notifications cover goals, results, moved matches, announcements, entry requests and decisions, and invites. Followers also get a reminder in the hour before kick-off. |
@@ -36,7 +36,7 @@ The app opens on the splash screen. It goes to Home when you're signed in, and t
 
 ## Tests
 
-- `./gradlew :app:testDebugUnitTest` runs 101 tests on the JVM with Robolectric, with no emulator needed.
+- `./gradlew :app:testDebugUnitTest` runs the JVM tests with Robolectric, with no emulator needed.
 - `node supabase/tests/rules-check.mjs` (from this folder) signs in as three test accounts and checks the
   database's access rules against the real project.
 
@@ -72,4 +72,3 @@ The app opens on the splash screen. It goes to Home when you're signed in, and t
 ## Not in this version
 
 - Knockout tournaments, playoffs and penalty shootouts. The design has them; the app offers leagues.
-- Search filters, such as city and position. Search is by name.

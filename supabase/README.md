@@ -22,6 +22,9 @@ Everything the app needs from Supabase is in this folder. Nothing in it is secre
    supabase.key=sb_publishable_…
    ```
 
+For an existing project, apply `20261130100000_publish_fixtures.sql` before testing fixture publication
+with the updated app. This migration is independent of Firebase.
+
 ## Check the access rules
 
 `tests/rules-check.mjs` signs in as three test accounts and checks, against the real project, what each one can and

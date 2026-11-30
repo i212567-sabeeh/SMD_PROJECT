@@ -64,7 +64,9 @@ class FixturesActivity : LeagueXActivity() {
         }
         b.court1.setOnCheckedChangeListener { _, _ -> preview() }
         b.court2.setOnCheckedChangeListener { _, _ -> preview() }
-        b.publish.setOnClickListener { act(b.publish, { graph.matches.saveFixtures(id, plan()) }) { finish() } }
+        b.publish.setOnClickListener {
+            act(b.publish, { graph.matches.saveFixtures(id, if (existing.isEmpty()) plan() else emptyList()) }) { finish() }
+        }
 
         val g = graph
         combine(g.competitions.observe(id), g.teams.observeApproved(id), g.matches.observeCompetition(id)) { c, t, m -> Triple(c, t, m) }
@@ -100,8 +102,13 @@ class FixturesActivity : LeagueXActivity() {
         b.kickoffs.setText(getString(R.string.fixtures_first_kickoff, Dates.time(instantStart)))
         val made = existing.isNotEmpty()
         val enough = teams.size >= 2
-        b.publish.isEnabled = !made && enough
-        b.publish.setText(if (made) R.string.fixtures_already else R.string.fixtures_publish)
+        val open = competition?.status == "open"
+        b.publish.isEnabled = open && (made || enough)
+        b.publish.setText(when {
+            !made -> R.string.fixtures_publish
+            open -> R.string.fixtures_finish_publishing
+            else -> R.string.fixtures_already
+        })
         val matches = plan()
         val rounds = matches.maxOfOrNull { it.round } ?: 0
         b.matchdays.text = if (enough) getString(R.string.fixtures_matchdays, rounds) else getString(R.string.fixtures_need_teams)

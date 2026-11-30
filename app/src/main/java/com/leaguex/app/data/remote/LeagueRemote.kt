@@ -19,6 +19,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -64,7 +65,7 @@ interface LeagueRemote {
 
     suspend fun matches(competitionId: String): List<MatchRec>
     suspend fun match(id: String): MatchRec
-    suspend fun insertMatches(rows: List<JsonObject>)
+    suspend fun publishFixtures(competitionId: String, matches: List<JsonObject>)
     suspend fun updateMatch(id: String, columns: JsonObject)
     suspend fun lineups(matchId: String): List<LineupRec>
     suspend fun saveLineups(matchId: String, lineups: List<LineupRec>)
@@ -83,7 +84,7 @@ interface LeagueRemote {
     suspend fun announcement(id: String): AnnouncementRec?
     suspend fun notifications(): List<NotificationRec>
     suspend fun markRead(id: String, at: String)
-    suspend fun markAllRead(at: String)
+    suspend fun markAllRead(userId: String, at: String)
     suspend fun prefs(userId: String): PrefsRec?
     suspend fun savePrefs(prefs: PrefsRec)
 }
@@ -205,8 +206,8 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
             filter {
                 if (query.isNotBlank()) ilike("full_name", likePattern(query))
                 if (position != null) contains("positions", listOf(position))
-            }
                 if (city != null) ilike("city", escapeLike(city))
+            }
             limit(limit.toLong())
         }.decodeList()
 
@@ -242,8 +243,11 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
 
     override suspend fun match(id: String): MatchRec = table("matches").select { filter { eq("id", id) } }.decodeSingle()
 
-    override suspend fun insertMatches(rows: List<JsonObject>) {
-        if (rows.isNotEmpty()) table("matches").insert(rows)
+    override suspend fun publishFixtures(competitionId: String, matches: List<JsonObject>) {
+        client().postgrest.rpc("publish_fixtures", buildJsonObject {
+            put("p_competition_id", competitionId)
+            put("p_matches", JsonArray(matches))
+        })
     }
 
     override suspend fun updateMatch(id: String, columns: JsonObject) {
@@ -310,11 +314,16 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
         table("notifications").select { order("created_at", Order.DESCENDING); limit(100) }.decodeList()
 
     override suspend fun markRead(id: String, at: String) {
-        table("notifications").update(buildJsonObject { put("read_at", at) }) { filter { eq("id", id) } }
+        table("notifications").update(buildJsonObject { put("read_at", at) }) {
+            filter { eq("id", id); exact("read_at", null) }
+        }
     }
 
-    override suspend fun markAllRead(at: String) {
-        table("notifications").update(buildJsonObject { put("read_at", at) }) { filter { exact("read_at", null) } }
+    override suspend fun markAllRead(userId: String, at: String) {
+        // A queued read must not mark notifications that arrived after the tap.
+        table("notifications").update(buildJsonObject { put("read_at", at) }) {
+            filter { eq("user_id", userId); exact("read_at", null); lte("created_at", at) }
+        }
     }
 
     override suspend fun prefs(userId: String): PrefsRec? =

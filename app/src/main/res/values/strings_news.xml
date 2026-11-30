@@ -44,6 +44,7 @@
 
     <string name="notes_title">Notifications</string>
     <string name="notes_mark_all_read">Mark all read</string>
+    <string name="notes_mark_read">Mark notification read</string>
     <string name="notes_new">New</string>
     <string name="notes_earlier">Earlier</string>
 

@@ -1,5 +1,6 @@
 package com.leaguex.app.data.repo
 
+import androidx.room.withTransaction
 import com.leaguex.app.data.Failure
 import com.leaguex.app.data.Outcome
 import com.leaguex.app.data.attempt
@@ -9,6 +10,7 @@ import com.leaguex.app.data.remote.LeagueRemote
 import com.leaguex.app.data.rows.AnnouncementRec
 import com.leaguex.app.data.rows.NotificationRec
 import com.leaguex.app.data.rows.PrefsRec
+import com.leaguex.app.data.sync.OutboxItem
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -70,24 +72,42 @@ class NotificationRepository(
     private val db: LocalDb,
     private val connectivity: Connectivity,
     private val auth: AuthRepository,
+    private val onQueued: () -> Unit = {},
 ) {
     fun observe(): Flow<List<NotificationRec>> = db.notifications().observeAll()
 
     fun observeUnread(): Flow<Int> = observe().map { list -> list.count { it.readAt == null } }
 
-    suspend fun refresh(): Outcome<Unit> = attempt(connectivity) { db.notifications().replaceAll(remote.notifications()) }
-
-    /** Read on the phone at once; the backend is told when it can be. */
-    suspend fun markRead(id: String): Outcome<Unit> {
-        val now = Instant.now().toString()
-        db.notifications().markRead(id, now)
-        return attempt(connectivity) { remote.markRead(id, now) }
+    suspend fun refresh(): Outcome<Unit> = attempt(connectivity) {
+        val latest = remote.notifications()
+        db.withTransaction {
+            val localReadTimes = db.notifications().readNotifications().associate { it.id to it.readAt }
+            db.notifications().replaceAll(latest.map { note -> note.copy(readAt = note.readAt ?: localReadTimes[note.id]) })
+        }
     }
 
-    suspend fun markAllRead(): Outcome<Unit> {
+    /** Read on the phone at once; the backend is told when it can be. */
+    suspend fun markRead(id: String, label: String, detail: String) {
+        if (auth.userId == null) return
         val now = Instant.now().toString()
-        db.notifications().markAllRead(now)
-        return attempt(connectivity) { remote.markAllRead(now) }
+        val queued = db.withTransaction {
+            val changed = db.notifications().markRead(id, now) != 0
+            if (changed) {
+                db.outbox().upsert(OutboxItem(kind = OutboxItem.NOTIFICATION_READ, payload = now, label = label, detail = detail, entityId = id))
+            }
+            changed
+        }
+        if (queued) onQueued()
+    }
+
+    suspend fun markAllRead(label: String) {
+        val userId = auth.userId ?: return
+        val now = Instant.now().toString()
+        db.withTransaction {
+            db.notifications().markAllRead(userId, now)
+            db.outbox().upsert(OutboxItem(kind = OutboxItem.NOTIFICATIONS_READ, payload = now, label = label, detail = "", entityId = userId))
+        }
+        onQueued()
     }
 
     fun observePrefs(): Flow<PrefsRec?> = db.prefs().observe(auth.userId.orEmpty())

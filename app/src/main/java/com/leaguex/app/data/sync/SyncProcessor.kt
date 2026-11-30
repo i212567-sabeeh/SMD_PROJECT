@@ -51,7 +51,7 @@ class SyncProcessor(
                 val status = statusOf(e)
                 when {
                     classify(e) == Failure.OFFLINE || (status != null && status >= 500) -> {
-                        db.outbox().upsert(item.copy(attempts = item.attempts + 1, lastError = e.message))
+                        db.outbox().recordFailure(item.id, OutboxItem.PENDING, e.message)
                         return SyncRun.RETRY_LATER
                     }
                     status == 401 -> {
@@ -60,7 +60,7 @@ class SyncProcessor(
                     }
                     // Removing an event that's already gone is done.
                     item.kind == OutboxItem.EVENT_DELETE && classify(e) == Failure.NOT_FOUND -> db.outbox().delete(item.id)
-                    else -> db.outbox().upsert(item.copy(attempts = item.attempts + 1, state = OutboxItem.FAILED, lastError = e.message ?: e.javaClass.simpleName))
+                    else -> db.outbox().recordFailure(item.id, OutboxItem.FAILED, e.message ?: e.javaClass.simpleName)
                 }
             }
         }
@@ -73,6 +73,8 @@ class SyncProcessor(
             OutboxItem.EVENT_DELETE -> league.deleteEvent(item.payload)
             OutboxItem.MATCH_STATE -> league.updateMatch(requireNotNull(item.matchId), json.parseToJsonElement(item.payload).jsonObject)
             OutboxItem.LINEUPS -> league.saveLineups(requireNotNull(item.matchId), json.decodeFromString<List<LineupRec>>(item.payload))
+            OutboxItem.NOTIFICATION_READ -> league.markRead(requireNotNull(item.entityId), item.payload)
+            OutboxItem.NOTIFICATIONS_READ -> league.markAllRead(requireNotNull(item.entityId), item.payload)
             OutboxItem.PROFILE -> profiles.update(requireNotNull(item.entityId), json.decodeFromString<ProfileChange>(item.payload))
             OutboxItem.CONTACTS -> {
                 // Only the phone number was changed here; the rest stays as the backend has it.

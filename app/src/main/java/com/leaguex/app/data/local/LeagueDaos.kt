@@ -275,17 +275,20 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<NotificationRec>>
 
+    @Query("SELECT * FROM notifications WHERE readAt IS NOT NULL")
+    suspend fun readNotifications(): List<NotificationRec>
+
     @Query("DELETE FROM notifications")
     suspend fun clear()
 
     @Upsert
     suspend fun upsert(vararg notifications: NotificationRec)
 
-    @Query("UPDATE notifications SET readAt = :at WHERE id = :id")
-    suspend fun markRead(id: String, at: String)
+    @Query("UPDATE notifications SET readAt = :at WHERE id = :id AND readAt IS NULL")
+    suspend fun markRead(id: String, at: String): Int
 
-    @Query("UPDATE notifications SET readAt = :at WHERE readAt IS NULL")
-    suspend fun markAllRead(at: String)
+    @Query("UPDATE notifications SET readAt = :at WHERE userId = :userId AND readAt IS NULL")
+    suspend fun markAllRead(userId: String, at: String)
 
     @Transaction
     suspend fun replaceAll(notifications: List<NotificationRec>) {
