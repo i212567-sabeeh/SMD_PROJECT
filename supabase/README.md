@@ -87,6 +87,8 @@ subscribes to the topics for what you follow, filtered by your notification sett
 
 **Done by the database:**
 - codes, profiles for new accounts, the score from goal events, and the notifications people get
+- a new invite code when a player leaves or is removed from a squad, and a new reminder when a match is moved
+  (`20261130100000_finish.sql`)
 - the functions the app calls: `request_entry`, `team_by_invite`, `join_team` and `respond_invite`
 
 **Image storage:** the `photos`, `logos` and `banners` buckets. Anyone can GET a picture; you upload only into your own folder.

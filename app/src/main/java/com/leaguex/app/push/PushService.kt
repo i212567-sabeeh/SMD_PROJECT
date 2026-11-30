@@ -12,11 +12,13 @@ import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.leaguex.app.Extras
+import com.leaguex.app.LeagueXApp
 import com.leaguex.app.R
 import com.leaguex.app.league.MatchActivity
 import com.leaguex.app.news.AnnouncementActivity
 import com.leaguex.app.news.NotificationsActivity
 import com.leaguex.app.screen
+import kotlinx.coroutines.runBlocking
 
 /** The notification channels a person can turn on and off in Android's settings, one per kind of push. */
 object Channels {
@@ -62,6 +64,7 @@ class PushService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
+        if (fromMe(data)) return
         val title = message.notification?.title ?: data["title"] ?: getString(R.string.app_name)
         val body = message.notification?.body ?: data["body"].orEmpty()
         val channel = data["channel"] ?: message.notification?.channelId ?: Channels.forKind(data["kind"])
@@ -85,6 +88,22 @@ class PushService : FirebaseMessagingService() {
         }
     }
 
+    /**
+     * Goals, results, moved matches and announcements in a league this person organizes are their own doing (only the
+     * organizer records and posts), so their phone doesn't announce them back. Followers' phones still do.
+     */
+    private fun fromMe(data: Map<String, String>): Boolean {
+        if (data["kind"] !in ORGANIZER_KINDS) return false
+        val competition = data["competition_id"] ?: return false
+        val graph = (application as? LeagueXApp)?.graph ?: return false
+        val me = graph.auth.userId ?: return false
+        return runBlocking { graph.db.competitions().get(competition) }?.organizerId == me
+    }
+
     /** Topics don't need the token; the next topic sync uses the new one by itself. */
     override fun onNewToken(token: String) = Unit
+
+    private companion object {
+        val ORGANIZER_KINDS = setOf("goal", "result", "schedule", "announcement")
+    }
 }

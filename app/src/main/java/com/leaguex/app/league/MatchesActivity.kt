@@ -16,6 +16,7 @@ import com.leaguex.app.home.bindLeagueRow
 import com.leaguex.app.kit.Dates
 import com.leaguex.app.kit.bind
 import com.leaguex.app.kit.roundName
+import com.leaguex.app.domain.Bracket
 import com.leaguex.app.kit.row
 import com.leaguex.app.kit.rows.MatchRowAdapter
 import com.leaguex.app.kit.rows.showRows
@@ -86,14 +87,14 @@ class MatchesActivity : LeagueXActivity() {
         b.emptyArea.isVisible = empty
         b.tabs.isVisible = !empty
         if (empty) return
-        val newRounds = d.matches.map { it.round }.distinct().sorted()
+        val newRounds = d.matches.map { tabOf(it.round) }.distinct().sorted()
         if (newRounds != rounds) {
             rounds = newRounds
             val current = selected?.takeIf { it in rounds }
-                ?: d.matches.filter { !it.isFinished }.minOfOrNull { it.round } ?: rounds.last()
+                ?: d.matches.filter { !it.isFinished }.minOfOrNull { tabOf(it.round) } ?: rounds.last()
             selected = current
             b.tabs.removeAllTabs()
-            for (r in rounds) b.tabs.addTab(b.tabs.newTab().setText(roundName(d.picked?.competition, r, rounds.last())), r == current)
+            for (r in rounds) b.tabs.addTab(b.tabs.newTab().setText(tabName(d, r)), r == current)
         }
         val live = d.matches.filter { it.isLive }
         b.liveSection.isVisible = live.isNotEmpty()
@@ -103,10 +104,19 @@ class MatchesActivity : LeagueXActivity() {
 
     private fun showRound(d: MatchesData) {
         val round = selected ?: return
-        val matches = d.matches.filter { it.round == round && !it.isLive }.sortedBy { it.kickoffAt ?: "~" }
-        b.dayHead.title.text = matches.firstNotNullOfOrNull { Dates.day(it.kickoffAt) } ?: roundName(d.picked?.competition, round, rounds.last())
+        // A bye isn't a match: its team just goes through.
+        val matches = d.matches.filter { tabOf(it.round) == round && !it.isLive && !(Bracket.isKnockout(it.round) && it.awayTeamId == null) }
+            .sortedBy { it.kickoffAt ?: "~" }
+        b.dayHead.title.text = matches.firstNotNullOfOrNull { Dates.day(it.kickoffAt) } ?: tabName(d, round)
         b.day.showRows(MatchRowAdapter(matches.map { it.row(d.picked?.competition) }) { open(it.home, it.away, matches) })
     }
+
+    /** A matchday's tab; a knockout round's matches (one per bracket slot) share one tab. */
+    private fun tabOf(round: Int): Int = if (Bracket.isKnockout(round)) Bracket.code(Bracket.stage(round), 0) else round
+
+    private fun tabName(d: MatchesData, tab: Int): String =
+        if (Bracket.isKnockout(tab)) Bracket.stageName(d.matches.count { tabOf(it.round) == tab })
+        else roundName(d.picked?.competition, tab, rounds.last())
 
     private fun open(home: String, away: String, among: List<MatchRec>) {
         among.firstOrNull { it.homeTeamId == home && it.awayTeamId == away }?.let {
