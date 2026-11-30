@@ -27,7 +27,7 @@
     <string name="notify_scores">Score updates</string>
     <string name="notify_schedule">Schedule changes</string>
     <string name="notify_announcements">Announcements</string>
-    <string name="notify_note">These apply to every league you follow.</string>
+    <string name="notify_note">These apply to every league and tournament you follow.</string>
 
     <!-- Sync status on real data. -->
     <plurals name="sync_uploading">
