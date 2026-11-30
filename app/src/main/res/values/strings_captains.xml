@@ -7,7 +7,7 @@
     <string name="register_create">Create a new team</string>
     <string name="register_create_body">Name, short code, colours and logo</string>
     <string name="register_join_code">Join code</string>
-    <string name="register_join_code_help">Ask the organizer for the code.</string>
+    <string name="register_join_code_help">Ask the organizer for the code. It looks like IFL-7K2QX9.</string>
     <string name="register_entering">You\'re entering</string>
     <string name="register_send">Send request</string>
     <string name="register_sent_body">We\'ll let you know when %1$s is approved for the %2$s.</string>
@@ -35,6 +35,6 @@
     <string name="edit_team_logo">Change logo</string>
     <string name="edit_team_name">Team name</string>
     <string name="edit_team_code">Short code</string>
-    <string name="edit_team_code_help">2 to 3 letters, shown on scoreboards</string>
+    <string name="edit_team_code_help">2 to 4 letters or numbers, shown on scoreboards</string>
     <string name="edit_team_colour">Team colour</string>
 </resources>

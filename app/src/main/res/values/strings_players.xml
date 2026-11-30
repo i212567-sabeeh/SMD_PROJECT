@@ -28,7 +28,7 @@
     <string name="join_title">Join a team</string>
     <string name="join_body">Enter the invite code your captain sent you.</string>
     <string name="join_code">Invite code</string>
-    <string name="join_code_help">Codes look like MAR-4821. Ask your captain if you don\'t have one.</string>
+    <string name="join_code_help">Codes are 10 letters and numbers, like 7K2QXP4M9C. Ask your captain if you don\'t have one.</string>
     <string name="join_button">Join team</string>
 
     <string name="invite_title">Team invite</string>

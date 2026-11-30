@@ -9,6 +9,7 @@
     <string name="home_make_fixtures">Make the fixtures</string>
     <string name="home_start">Start</string>
     <string name="home_reminder_set">You\'ll get a reminder before kick-off.</string>
+    <string name="home_reminders_turned_on">Match reminders are on now. You\'ll get one in the hour before kick-off.</string>
     <plurals name="home_requests">
         <item quantity="one">%d team request</item>
         <item quantity="other">%d team requests</item>

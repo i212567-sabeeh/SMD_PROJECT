@@ -22,6 +22,7 @@ import com.leaguex.app.data.repo.MyCompetition
 import com.leaguex.app.data.rows.CompetitionRec
 import com.leaguex.app.data.rows.EntryRec
 import com.leaguex.app.data.rows.MatchRec
+import com.leaguex.app.data.rows.PrefsRec
 import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.databinding.ActivityHomeBinding
 import com.leaguex.app.domain.PointsRules
@@ -56,6 +57,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -321,12 +323,29 @@ class HomeActivity : LeagueXActivity() {
         b.primary.setOnClickListener { startActivity(screen(MatchActivity::class).putExtra(Extras.ID, next.id)) }
         b.secondary.setText(R.string.home_remind_me)
         b.secondary.setIconResource(R.drawable.ic_notifications)
-        b.secondary.setOnClickListener {
-            lifecycleScope.launch {
-                when (val outcome = graph.competitions.follow(c.id)) {
-                    is Outcome.Ok -> b.root.showMessage(getString(R.string.home_reminder_set))
-                    is Outcome.Failed -> b.root.showMessage(outcome.failure.message(this@HomeActivity))
+        b.secondary.setOnClickListener { remindMe(c) }
+    }
+
+    /** Remind me: follows the competition and, when match reminders are off, turns them on (that's what was asked). */
+    private fun remindMe(c: CompetitionRec) {
+        lifecycleScope.launch {
+            val g = graph
+            val followed = g.competitions.follow(c.id)
+            if (followed is Outcome.Failed) {
+                b.root.showMessage(followed.failure.message(this@HomeActivity))
+                return@launch
+            }
+            val prefs = g.notifications.observePrefs().first() ?: PrefsRec(g.auth.userId.orEmpty())
+            if (prefs.reminders) {
+                b.root.showMessage(getString(R.string.home_reminder_set))
+                return@launch
+            }
+            when (val on = g.notifications.savePrefs(prefs.copy(reminders = true))) {
+                is Outcome.Ok -> {
+                    b.root.showMessage(getString(R.string.home_reminders_turned_on))
+                    g.syncPushTopics()
                 }
+                is Outcome.Failed -> b.root.showMessage(on.failure.message(this@HomeActivity))
             }
         }
     }

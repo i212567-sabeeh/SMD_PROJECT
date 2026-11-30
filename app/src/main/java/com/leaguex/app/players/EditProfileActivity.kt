@@ -20,6 +20,10 @@ import com.leaguex.app.kit.picture
 import com.leaguex.app.kit.showMessage
 import com.leaguex.app.kit.showSavedOffline
 import com.leaguex.app.kit.value
+import com.leaguex.app.kit.showError
+import com.leaguex.app.start.Validation
+import com.google.android.material.chip.Chip
+import androidx.core.view.children
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -62,6 +66,9 @@ class EditProfileActivity : LeagueXActivity() {
             val contacts = g.profiles.observeContacts(me).first()
             loadedPhone = contacts?.phone.orEmpty()
             b.phone.setText(loadedPhone)
+            b.name.setText(profile?.fullName.orEmpty())
+            val saved = profile?.positions.orEmpty()
+            b.positions.children.filterIsInstance<Chip>().forEach { it.isChecked = it.text.toString() in saved }
             b.province.setText(profile?.province.orEmpty(), false)
             profile?.province?.let { b.city.setSimpleItems(Places.citiesIn(it).toTypedArray()) }
             b.city.setText(profile?.city.orEmpty(), false)
@@ -106,7 +113,18 @@ class EditProfileActivity : LeagueXActivity() {
     }
 
     private fun save() {
-        val change = ProfileChange(province = b.province.value.ifEmpty { null }, city = b.city.value.ifEmpty { null })
+        if (!Validation.name(b.name.value)) {
+            b.name.showError(getString(R.string.auth_need_name))
+            return
+        }
+        b.name.showError(null)
+        val positions = b.positions.children.filterIsInstance<Chip>().filter { it.isChecked }.map { it.text.toString() }.toList()
+        val change = ProfileChange(
+            fullName = b.name.value,
+            positions = positions,
+            province = b.province.value.ifEmpty { null },
+            city = b.city.value.ifEmpty { null },
+        )
         val wasOnline = online
         b.save.busy(true)
         lifecycleScope.launch {

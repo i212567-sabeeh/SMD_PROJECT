@@ -105,8 +105,14 @@ class LineupsActivity : LeagueXActivity() {
         b.otherPicked.text = getString(R.string.lineups_other_picked, Teams.name(other), picked[other].orEmpty().size)
     }
 
+    /** Start match acts once, however fast it's tapped. */
+    private var starting = false
+
     private fun start() {
         val m = match ?: return
+        if (starting) return
+        starting = true
+        b.start.isEnabled = false
         val lineups = teams.flatMap { team -> picked[team].orEmpty().map { LineupRec(m.id, it, team) } }
         lifecycleScope.launch {
             graph.matches.saveLineups(m.id, lineups, getString(R.string.record_label_lineups), getString(R.string.dashboard_match, Teams.code(m.homeTeamId), Teams.code(m.awayTeamId)))
