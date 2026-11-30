@@ -23,6 +23,13 @@ class ValidationTest {
         assertEquals("1234567890", Validation.code("1234567890"))
     }
 
+    /** An Urdu or Arabic keyboard types its own digits; the server only knows 0 to 9. */
+    @Test
+    fun urduAndArabicDigitsBecomeTheDigitsTheServerExpects() {
+        assertEquals("123456", Validation.code("۱۲۳۴۵۶"))
+        assertEquals("123456", Validation.code("١٢٣ ٤٥٦"))
+    }
+
     @Test
     fun passwordsHaveAtLeastEightCharacters() {
         assertFalse(Validation.password("short"))

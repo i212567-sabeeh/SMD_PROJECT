@@ -84,9 +84,7 @@ class SettingsActivity : LeagueXActivity() {
 
     private fun logOut() {
         lifecycleScope.launch {
-            // This phone stops hearing the account's pushes; offline, Firebase finishes that once it's back online.
-            runCatching { graph.topics.clear() }
-            graph.auth.logOut()
+            graph.logOut()
             startActivity(screen(WelcomeActivity::class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         }
     }

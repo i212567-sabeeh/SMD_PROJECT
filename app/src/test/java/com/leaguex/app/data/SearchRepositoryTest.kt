@@ -7,6 +7,7 @@ import com.leaguex.app.FakeConnectivity
 import com.leaguex.app.FakeLeagueRemote
 import com.leaguex.app.data.local.LocalDb
 import com.leaguex.app.data.remote.likePattern
+import com.leaguex.app.data.repo.SearchFilters
 import com.leaguex.app.data.repo.SearchRepository
 import com.leaguex.app.data.rows.CompetitionRec
 import com.leaguex.app.data.rows.ProfileRec
@@ -51,6 +52,45 @@ class SearchRepositoryTest {
         assertEquals(listOf("t9"), search.search("rawal").teams.map { it.id })
         val offline = SearchRepository(remote, db, FakeConnectivity(online = false))
         assertEquals(listOf("t9"), offline.search("lions").teams.map { it.id })
+    }
+
+    /** Place filters narrow leagues and players; a position is about players only; teams have no place, so drop out. */
+    @Test
+    fun filtersNarrowWhatThePhoneFinds() = runTest {
+        val search = SearchRepository(remote, db, FakeConnectivity(online = false))
+        db.competitions().upsert(
+            CompetitionRec("c1", name = "Lahore Futsal League", organizerId = "o1", province = "Punjab", city = "Lahore"),
+            CompetitionRec("c2", name = "Karachi Futsal League", organizerId = "o1", province = "Sindh", city = "Karachi"),
+        )
+        db.teams().upsert(TeamRec("t1", "Futsal Kings", "FKS", captainId = "p1"))
+        db.people().upsert(
+            ProfileRec("p1", fullName = "Zain Abbas", positions = listOf("Forward"), province = "Punjab", city = "Lahore"),
+            ProfileRec("p2", fullName = "Hamza Ali", positions = listOf("Defender"), province = "Punjab", city = "Lahore"),
+            ProfileRec("p3", fullName = "Usman Tariq", positions = listOf("Forward", "Winger"), province = "Sindh", city = "Karachi"),
+        )
+
+        val lahore = search.search("futsal", SearchFilters(province = "Punjab", city = "Lahore"))
+        assertEquals(listOf("c1"), lahore.leagues.map { it.id })
+        assertTrue("teams have no place, so a place filter leaves them out", lahore.teams.isEmpty())
+
+        val forwards = search.search("", SearchFilters(positions = setOf("Forward")))
+        assertEquals(setOf("p1", "p3"), forwards.players.map { it.id }.toSet())
+        assertTrue("a position is about players", forwards.leagues.isEmpty() && forwards.teams.isEmpty())
+
+        val lahoreForwards = search.search("  ", SearchFilters(city = "Lahore", positions = setOf("Forward", "Goalkeeper")))
+        assertEquals(listOf("p1"), lahoreForwards.players.map { it.id })
+    }
+
+    @Test
+    fun filtersGoToTheBackend() = runTest {
+        remote.competitions["c1"] = CompetitionRec("c1", name = "Lahore Futsal League", organizerId = "o1", province = "Punjab", city = "Lahore")
+        remote.competitions["c2"] = CompetitionRec("c2", name = "Karachi Futsal League", organizerId = "o1", province = "Sindh", city = "Karachi")
+        remote.profiles["p1"] = ProfileRec("p1", fullName = "Zain Abbas", positions = listOf("Forward", "Winger"), province = "Punjab", city = "Lahore")
+        remote.profiles["p2"] = ProfileRec("p2", fullName = "Hamza Ali", positions = listOf("Defender"), province = "Punjab", city = "Lahore")
+        val search = SearchRepository(remote, db, FakeConnectivity(online = true))
+
+        assertEquals(listOf("c2"), search.search("league", SearchFilters(city = "Karachi")).leagues.map { it.id })
+        assertEquals(listOf("p1"), search.search("", SearchFilters(positions = setOf("Winger", "Goalkeeper"))).players.map { it.id })
     }
 
     @Test

@@ -53,6 +53,39 @@ class SupabaseRequestsTest {
         assertFalse("joined_at has a default", "joined_at" in sent.single().url.encodedQuery)
     }
 
+    /** Search filters become PostgREST filters: any of the positions, the province and the city; a blank name isn't one. */
+    @Test
+    fun searchFiltersBecomeQueryParameters() = runTest {
+        remote.searchProfiles("", listOf("Winger", "Forward"), "Punjab", "Lahore", 20)
+        val query = java.net.URLDecoder.decode(sent.single().url.encodedQuery, "UTF-8")
+        org.junit.Assert.assertTrue(query, query.contains("positions=ov.{Winger,Forward}"))
+        org.junit.Assert.assertTrue(query, query.contains("province=eq.Punjab"))
+        org.junit.Assert.assertTrue(query, query.contains("city=eq.Lahore"))
+        assertFalse(query, query.contains("full_name"))
+
+        remote.searchCompetitions("futsal", null, "Karachi", 20)
+        val leagues = java.net.URLDecoder.decode(sent.last().url.encodedQuery, "UTF-8")
+        org.junit.Assert.assertTrue(leagues, leagues.contains("city=eq.Karachi") && leagues.contains("name=ilike.%futsal%"))
+        assertFalse(leagues, leagues.contains("province"))
+    }
+
+    /** A knockout round with a bye: every row sends the same columns, since PostgREST refuses a batch whose rows differ. */
+    @Test
+    fun aRoundWithAByeSendsRowsWithTheSameColumns() = runTest {
+        remote.insertMatches(
+            listOf(
+                com.leaguex.app.data.repo.NewMatch(100, "t1", null, null, null).columns("c1"),
+                com.leaguex.app.data.repo.NewMatch(101, "t2", "t3", "2026-12-05T12:00:00Z", "Court 1").columns("c1"),
+            ),
+        )
+        val text = (sent.single().body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+        val rows = Json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
+        assertEquals(rows[0].keys, rows[1].keys)
+        assertEquals("\"finished\"", rows[0]["status"].toString())
+        assertEquals("\"scheduled\"", rows[1]["status"].toString())
+        assertEquals(kotlinx.serialization.json.JsonNull, rows[0]["away_team_id"])
+    }
+
     @Test
     fun addingATeamSendsOnlyTheColumnsItSets() = runTest {
         remote.addTeam("c1", "t1")

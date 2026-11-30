@@ -26,12 +26,20 @@ class CreateTypeActivity : LeagueXActivity() {
         backOn(b.top.back)
         if (savedInstanceState == null && !intent.hasExtra(Extras.VERSION)) CreateDraftStore.startNew()
 
-        b.knockout.isVisible = false
-        b.knockoutRadio.isVisible = false
-        b.league.isSelected = true
-        b.leagueRadio.isChecked = true
+        fun pick(knockout: Boolean) {
+            b.knockout.isSelected = knockout
+            b.knockoutRadio.isChecked = knockout
+            b.league.isSelected = !knockout
+            b.leagueRadio.isChecked = !knockout
+        }
+        pick(CreateDraftStore.draft.kind == CompetitionRec.KIND_TOURNAMENT)
+        b.league.setOnClickListener { pick(false) }
+        b.leagueRadio.setOnClickListener { pick(false) }
+        b.knockout.setOnClickListener { pick(true) }
+        b.knockoutRadio.setOnClickListener { pick(true) }
         b.next.setOnClickListener {
-            CreateDraftStore.draft = CreateDraftStore.draft.copy(kind = CompetitionRec.KIND_LEAGUE)
+            val kind = if (b.knockoutRadio.isChecked) CompetitionRec.KIND_TOURNAMENT else CompetitionRec.KIND_LEAGUE
+            CreateDraftStore.draft = CreateDraftStore.draft.copy(kind = kind)
             go(CreateDetailsActivity::class)
         }
     }

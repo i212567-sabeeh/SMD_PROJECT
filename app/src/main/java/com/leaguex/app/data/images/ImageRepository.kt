@@ -66,6 +66,11 @@ class ImageRepository(
         return Outcome.Ok(false)
     }
 
+    /** Deletes photos still waiting to upload, on logging out: they belong to the account that took them. */
+    fun forgetWaiting() {
+        File(filesDir, "waiting").deleteRecursively()
+    }
+
     /** The photo [me] took with no signal that's still waiting to upload, to show meanwhile. */
     suspend fun waitingPhoto(me: String): File? =
         db.outbox().ofKind(OutboxItem.PHOTO).lastOrNull { it.entityId == me }?.let { File(it.payload) }?.takeIf { it.exists() }

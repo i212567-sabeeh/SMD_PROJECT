@@ -1,10 +1,17 @@
 package com.leaguex.app
 
 import android.os.Looper
+import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.EditText
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.leaguex.app.data.rows.ProfileRec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.leaguex.app.FlowHarness.open

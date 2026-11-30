@@ -78,4 +78,28 @@ class PushServiceTest {
         assertEquals("scores", shown.single().channelId)
         assertEquals("MAR 1–0 RAW", shown.single().extras.getString("android.title"))
     }
+
+    /** M17: the organizer records the goals, so their own phone doesn't announce them back; a follower's still does. */
+    @Test
+    fun theOrganizerIsNotToldWhatTheyJustRecorded() {
+        val app = ApplicationProvider.getApplicationContext<LeagueXApp>()
+        Channels.create(app)
+        app.graph.fakes.auth.signedInAs = "org"
+        kotlinx.coroutines.runBlocking {
+            app.graph.db.competitions().upsert(com.leaguex.app.data.rows.CompetitionRec("c1", name = "Islamabad Futsal League", organizerId = "org"))
+        }
+        val service = Robolectric.buildService(PushService::class.java).create().get()
+        val goal = {
+            RemoteMessage.Builder("leaguex@fcm.googleapis.com")
+                .addData("channel", "scores").addData("title", "MAR 1–0 RAW").addData("body", "Goal")
+                .addData("kind", "goal").addData("match_id", "m1").addData("competition_id", "c1").build()
+        }
+        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
+        service.onMessageReceived(goal())
+        assertEquals("the organizer recorded it", 0, manager.allNotifications.size)
+
+        app.graph.fakes.auth.signedInAs = "fan"
+        service.onMessageReceived(goal())
+        assertEquals("a follower is told", 1, manager.allNotifications.size)
+    }
 }

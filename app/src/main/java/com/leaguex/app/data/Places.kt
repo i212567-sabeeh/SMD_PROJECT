@@ -24,4 +24,10 @@ object Places {
     val provinces: List<String> = CITIES.keys.toList()
 
     fun citiesIn(province: String?): List<String> = CITIES[province].orEmpty()
+
+    /** Every city, province by province. */
+    val allCities: List<String> = CITIES.values.flatten()
+
+    /** The province [city] is in, or null for a city that isn't listed. */
+    fun provinceOf(city: String): String? = CITIES.entries.firstOrNull { city in it.value }?.key
 }

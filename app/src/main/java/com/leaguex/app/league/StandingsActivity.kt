@@ -17,6 +17,7 @@ import com.leaguex.app.data.rows.MemberRec
 import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.data.rows.TeamRec
 import com.leaguex.app.databinding.ActivityStandingsBinding
+import com.leaguex.app.domain.Bracket
 import com.leaguex.app.domain.PointsRules
 import com.leaguex.app.domain.Standings
 import com.leaguex.app.domain.Stats
@@ -147,14 +148,20 @@ class StandingsActivity : LeagueXActivity() {
             )
             return
         }
+        val knockoutStarted = d.matches.any { Bracket.isKnockout(it.round) }
         when (shownTab) {
-            R.string.standings_table -> table(d, c)
+            // A knockout tournament has no table: it says where the tournament stands instead.
+            R.string.standings_table -> if (c.isLeague) table(d, c) else knockout(d)
             R.string.standings_playoffs -> {
-                b.playoffs.root.isVisible = true
-                b.playoffs.bind(
-                    R.drawable.ic_emoji_events, getString(R.string.standings_playoffs_title),
-                    if (c.playoffTeams > 0) getString(R.string.standings_playoffs_after, c.playoffTeams) else getString(R.string.standings_no_playoffs),
-                )
+                if (knockoutStarted || !c.isLeague) {
+                    knockout(d)
+                } else {
+                    b.playoffs.root.isVisible = true
+                    b.playoffs.bind(
+                        R.drawable.ic_emoji_events, getString(R.string.standings_playoffs_title),
+                        if (c.playoffTeams > 0) getString(R.string.standings_playoffs_after, c.playoffTeams) else getString(R.string.standings_no_playoffs),
+                    )
+                }
             }
             else -> stats(d)
         }

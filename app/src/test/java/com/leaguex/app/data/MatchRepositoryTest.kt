@@ -14,6 +14,8 @@ import com.leaguex.app.data.rows.CompetitionRec
 import com.leaguex.app.data.rows.EventRec
 import com.leaguex.app.data.rows.LineupRec
 import com.leaguex.app.data.rows.MatchRec
+import com.leaguex.app.domain.ClockState
+import com.leaguex.app.domain.Period
 import com.leaguex.app.data.sync.OutboxItem
 import com.leaguex.app.data.sync.SyncProcessor
 import kotlinx.coroutines.flow.first
@@ -53,6 +55,45 @@ class MatchRepositoryTest {
         assertTrue("a delete waits to upload", db.outbox().observe().first().any { it.kind == OutboxItem.EVENT_DELETE })
         sync.runOnce()
         assertTrue("the server no longer has it", "e1" !in league.events)
+    }
+
+    /** M4: a clock change made from a screen's older copy of the match keeps the score its events gave it. */
+    @Test
+    fun aClockChangeKeepsTheLatestScore() = runTest {
+        db.matches().upsert(match)
+        league.matches["m1"] = match
+        val onScreen = db.matches().get("m1")!!
+        matches.recordEvent(goal, "Goal", "MAR vs RAW")
+        assertEquals("the goal is counted on the phone", 1, db.matches().get("m1")!!.homeScore)
+
+        matches.updateClock(onScreen, ClockState(Period.FIRST_HALF, 300, null), MatchRec.STATUS_LIVE, "Clock paused", "MAR vs RAW")
+        val now = db.matches().get("m1")!!
+        assertEquals("the goal still counts", 1, now.homeScore)
+        assertEquals(300, now.clockSeconds)
+        assertEquals(Period.FIRST_HALF.key, now.period)
+    }
+
+    /** A knockout match level at full time is decided by its shootout, saved with full time and uploaded with it. */
+    @Test
+    fun aShootoutIsSavedWithFullTime() = runTest {
+        val knockout = match.copy(round = com.leaguex.app.domain.Bracket.code(2, 0), homeScore = 1, awayScore = 1)
+        db.matches().upsert(knockout)
+        matches.updateClock(knockout, ClockState(Period.FULL_TIME, 2400, null), MatchRec.STATUS_FINISHED, "Full time", "MAR vs RAW", shootout = 4 to 3)
+        val saved = db.matches().get("m1")!!
+        assertEquals(4 to 3, saved.homePens to saved.awayPens)
+        val payload = db.outbox().observe().first().single { it.kind == OutboxItem.MATCH_STATE }.payload
+        assertTrue(payload, payload.contains("\"home_pens\":4") && payload.contains("\"away_pens\":3"))
+        assertEquals("the shootout's winner goes through", "t1", com.leaguex.app.domain.Bracket.winner(saved))
+    }
+
+    /** M3: line-ups set with no signal aren't replaced by the server's older ones before they upload. */
+    @Test
+    fun aRefreshKeepsLineupsWaitingToUpload() = runTest {
+        league.matches["m1"] = match
+        league.lineups += LineupRec("m1", "old", "t1")
+        matches.saveLineups("m1", listOf(LineupRec("m1", "p1", "t1"), LineupRec("m1", "p2", "t2")), "Line-ups", "MAR vs RAW")
+        matches.refreshMatch("m1")
+        assertEquals(setOf("p1", "p2"), db.lineups().of("m1").map { it.playerId }.toSet())
     }
 
     @Test
