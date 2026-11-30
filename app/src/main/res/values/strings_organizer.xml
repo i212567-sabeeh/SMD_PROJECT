@@ -29,13 +29,13 @@
     <string name="rules_draw">Draw</string>
     <string name="rules_loss">Loss</string>
     <string name="rules_playoffs">Playoffs</string>
-    <string name="rules_playoffs_body">Top teams play knockouts after the league games.</string>
+    <string name="rules_playoffs_body">The top four play semi-finals and a final after the league games.</string>
     <string name="rules_top_2">Top 2</string>
     <string name="rules_top_4">Top 4</string>
     <string name="rules_top_8">Top 8</string>
     <string name="rules_match_length">Match length</string>
     <string name="rules_extra_time_length">Extra time length</string>
-    <string name="rules_penalties">Still level after extra time? It goes to penalties.</string>
+    <string name="rules_penalties">Level at full time? It goes to penalties.</string>
     <string-array name="match_lengths">
         <item>2 halves of 20 minutes</item>
         <item>2 halves of 25 minutes</item>
@@ -95,6 +95,14 @@
     <string name="fixtures_preview">Preview: matchday 1, %1$s</string>
     <string name="fixtures_matchdays">%1$d matchdays</string>
     <string name="fixtures_publish">Publish fixtures</string>
+    <string name="fixtures_draw">Make the draw</string>
+    <string name="fixtures_next_round">Make the next round</string>
+    <string name="fixtures_playoffs">Start the playoffs</string>
+    <string name="fixtures_knockout_line">%1$s: %2$d matches</string>
+    <string name="fixtures_knockout_byes">%1$s: %2$d matches and %3$d byes</string>
+    <string name="fixtures_knockout_wait">The next round is made once every match of this one has a winner.</string>
+    <string name="fixtures_champion">%1$s won the final.</string>
+    <string name="fixtures_knockout_preview">Preview: %1$s, %2$s</string>
 
 
 

@@ -25,6 +25,7 @@ import com.leaguex.app.data.rows.MatchRec
 import com.leaguex.app.data.rows.PrefsRec
 import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.databinding.ActivityHomeBinding
+import com.leaguex.app.domain.Bracket
 import com.leaguex.app.domain.PointsRules
 import com.leaguex.app.domain.Standings
 import com.leaguex.app.graph
@@ -372,7 +373,7 @@ class HomeActivity : LeagueXActivity() {
         if (!c.isLeague) return
         val teams = d.entries.filter { it.status == EntryRec.STATUS_APPROVED }.map { it.teamId }
         if (teams.isEmpty()) return
-        val table = Standings.table(d.matches, teams, PointsRules(c.pointsWin, c.pointsDraw, c.pointsLoss), Teams::name)
+        val table = Standings.table(d.matches.filter { !Bracket.isKnockout(it.round) }, teams, PointsRules(c.pointsWin, c.pointsDraw, c.pointsLoss), Teams::name)
         section(b.tableSection, b.tableHead.title, getString(R.string.home_table))
         b.table.showRows(
             TableAdapter(

@@ -11,6 +11,7 @@ import com.leaguex.app.data.rows.MatchRec
 import com.leaguex.app.data.remote.Backend
 import com.leaguex.app.data.sync.OutboxItem
 import com.leaguex.app.domain.ClockState
+import com.leaguex.app.domain.Period
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -18,22 +19,30 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** A match to add when fixtures are made: teams, round, kick-off (ISO-8601) and venue. */
+/**
+ * A match to add when fixtures are made: teams, round, kick-off (ISO-8601) and venue. In a knockout round a team with
+ * no opponent has a bye: it's saved as a finished match with no away team, and the team goes through.
+ */
 data class NewMatch(
     val round: Int,
     val homeTeamId: String,
-    val awayTeamId: String,
+    val awayTeamId: String?,
     val kickoffAt: String?,
     val venue: String?,
 ) {
+    val isBye: Boolean get() = awayTeamId == null
+
     fun columns(competitionId: String): JsonObject = buildJsonObject {
         put("id", UUID.randomUUID().toString())
         put("competition_id", competitionId)
         put("round", round)
         put("home_team_id", homeTeamId)
+        // Every row has the same columns: PostgREST refuses a batch whose rows differ.
         put("away_team_id", awayTeamId)
         put("kickoff_at", kickoffAt)
         put("venue", venue)
+        put("status", if (isBye) MatchRec.STATUS_FINISHED else MatchRec.STATUS_SCHEDULED)
+        put("period", if (isBye) Period.FULL_TIME.key else Period.NOT_STARTED.key)
     }
 }
 
@@ -73,16 +82,33 @@ class MatchRepository(
     }
 
     /** The clock, period and status, saved at once; only the latest state waits to upload. */
-    suspend fun updateClock(match: MatchRec, clock: ClockState, status: String, label: String, detail: String) {
+    suspend fun updateClock(
+        match: MatchRec,
+        clock: ClockState,
+        status: String,
+        label: String,
+        detail: String,
+        shootout: Pair<Int, Int>? = null,
+    ) {
         val running = clock.runningSince?.let { Instant.ofEpochMilli(it).toString() }
         // Only the clock changes: the score on the phone may have been recounted since the screen read [match].
         val current = db.matches().get(match.id) ?: match
-        db.matches().upsert(current.copy(period = clock.period.key, clockSeconds = clock.elapsedSeconds, clockRunningSince = running, status = status))
+        db.matches().upsert(
+            current.copy(
+                period = clock.period.key, clockSeconds = clock.elapsedSeconds, clockRunningSince = running, status = status,
+                homePens = shootout?.first ?: current.homePens, awayPens = shootout?.second ?: current.awayPens,
+            ),
+        )
         val columns = buildJsonObject {
             put("status", status)
             put("period", clock.period.key)
             put("clock_seconds", clock.elapsedSeconds)
             put("clock_running_since", running)
+            // A knockout match level at full time is decided by its penalty shootout.
+            if (shootout != null) {
+                put("home_pens", shootout.first)
+                put("away_pens", shootout.second)
+            }
         }
         db.outbox().deleteSuperseded(OutboxItem.MATCH_STATE, match.id)
         db.outbox().upsert(OutboxItem(kind = OutboxItem.MATCH_STATE, payload = columns.toString(), label = label, detail = detail, matchId = match.id))

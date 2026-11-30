@@ -52,5 +52,8 @@
     <string name="confirm_summary">1 yellow card, 1 substitution</string>
     <string name="confirm_note">The table and stats update, and followers get the final score.</string>
     <string name="confirm_finish">Finish match</string>
+    <string name="shootout_body">A knockout match can\'t end level. Enter the shootout score.</string>
+    <string name="shootout_save">Save and finish</string>
+    <string name="shootout_need_winner">Enter both scores; one team must win.</string>
     <string name="confirm_back">Back to recording</string>
 </resources>

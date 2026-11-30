@@ -181,6 +181,7 @@ class FakeLeagueRemote : LeagueRemote {
                 id = row.text("id") ?: UUID.randomUUID().toString(), competitionId = row.text("competition_id")!!,
                 round = row.int("round") ?: 1, homeTeamId = row.text("home_team_id"), awayTeamId = row.text("away_team_id"),
                 kickoffAt = row.text("kickoff_at"), venue = row.text("venue"),
+                status = row.text("status") ?: MatchRec.STATUS_SCHEDULED, period = row.text("period") ?: "not_started",
             )
             matches[m.id] = m
         }

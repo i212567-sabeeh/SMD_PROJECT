@@ -9,6 +9,7 @@ import com.leaguex.app.data.TableRow
 import com.leaguex.app.data.rows.CompetitionRec
 import com.leaguex.app.data.rows.EventRec
 import com.leaguex.app.data.rows.MatchRec
+import com.leaguex.app.domain.Bracket
 import com.leaguex.app.domain.ClockState
 import com.leaguex.app.domain.Period
 import com.leaguex.app.domain.StandingRow
@@ -73,7 +74,8 @@ fun StandingRow.row(position: Int): TableRow = TableRow(position, teamId, p, w, 
 
 /** Matchday N, or the knockout round's name. */
 fun roundName(competition: CompetitionRec?, round: Int, rounds: Int): String =
-    if (competition == null || competition.isLeague) "Matchday\u00A0$round"
+    if (Bracket.isKnockout(round)) "Knockout round\u00A0${Bracket.stage(round)}"
+    else if (competition == null || competition.isLeague) "Matchday\u00A0$round"
     else when (rounds - round) {
         0 -> "Final"
         1 -> "Semi-finals"

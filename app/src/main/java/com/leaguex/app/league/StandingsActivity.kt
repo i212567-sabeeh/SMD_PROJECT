@@ -15,6 +15,7 @@ import com.leaguex.app.data.rows.MemberRec
 import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.data.rows.TeamRec
 import com.leaguex.app.databinding.ActivityStandingsBinding
+import com.leaguex.app.domain.Bracket
 import com.leaguex.app.domain.PointsRules
 import com.leaguex.app.domain.Standings
 import com.leaguex.app.domain.Stats
@@ -151,7 +152,8 @@ class StandingsActivity : LeagueXActivity() {
 
     private fun table(d: StandingsData, c: com.leaguex.app.data.rows.CompetitionRec) {
         b.tableArea.isVisible = true
-        val table = Standings.table(d.matches, d.teams.map { it.id }, PointsRules(c.pointsWin, c.pointsDraw, c.pointsLoss), Teams::name)
+        // The table is the league's matchdays; playoff matches don't change it.
+        val table = Standings.table(d.matches.filter { !Bracket.isKnockout(it.round) }, d.teams.map { it.id }, PointsRules(c.pointsWin, c.pointsDraw, c.pointsLoss), Teams::name)
         b.table.showRows(
             TableAdapter(
                 table.mapIndexed { i, r -> r.row(i + 1) },

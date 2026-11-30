@@ -69,6 +69,23 @@ class SupabaseRequestsTest {
         assertFalse(leagues, leagues.contains("province"))
     }
 
+    /** A knockout round with a bye: every row sends the same columns, since PostgREST refuses a batch whose rows differ. */
+    @Test
+    fun aRoundWithAByeSendsRowsWithTheSameColumns() = runTest {
+        remote.insertMatches(
+            listOf(
+                com.leaguex.app.data.repo.NewMatch(100, "t1", null, null, null).columns("c1"),
+                com.leaguex.app.data.repo.NewMatch(101, "t2", "t3", "2026-12-05T12:00:00Z", "Court 1").columns("c1"),
+            ),
+        )
+        val text = (sent.single().body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+        val rows = Json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
+        assertEquals(rows[0].keys, rows[1].keys)
+        assertEquals("\"finished\"", rows[0]["status"].toString())
+        assertEquals("\"scheduled\"", rows[1]["status"].toString())
+        assertEquals(kotlinx.serialization.json.JsonNull, rows[0]["away_team_id"])
+    }
+
     @Test
     fun addingATeamSendsOnlyTheColumnsItSets() = runTest {
         remote.addTeam("c1", "t1")

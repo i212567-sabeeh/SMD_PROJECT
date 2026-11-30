@@ -1,10 +1,13 @@
 package com.leaguex.app.matchday
 
 import android.os.Bundle
+import android.text.InputType
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textview.MaterialTextView
 import com.leaguex.app.Extras
 import com.leaguex.app.LeagueXActivity
@@ -14,6 +17,7 @@ import com.leaguex.app.data.rows.EventRec
 import com.leaguex.app.data.rows.MatchRec
 import com.leaguex.app.data.rows.ProfileRec
 import com.leaguex.app.databinding.ActivityConfirmFullTimeBinding
+import com.leaguex.app.domain.Bracket
 import com.leaguex.app.domain.Period
 import com.leaguex.app.graph
 import com.leaguex.app.kit.Dates
@@ -101,6 +105,47 @@ class ConfirmFullTimeActivity : LeagueXActivity() {
 
     private fun finishMatch() {
         val f = shown ?: return
+        // A knockout match can't end level: its penalty shootout decides it.
+        if (Bracket.isKnockout(f.match.round) && f.match.homeScore == f.match.awayScore) askShootout(f.match) { finishMatch(f, it) }
+        else finishMatch(f, null)
+    }
+
+    /** The shootout's score, which must have a winner. */
+    private fun askShootout(m: MatchRec, done: (Pair<Int, Int>) -> Unit) {
+        fun field(team: String?) = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            hint = Teams.code(team)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val home = field(m.homeTeamId)
+        val away = field(m.awayTeamId)
+        val pad = (24 * resources.displayMetrics.density).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(pad, 0, pad, 0)
+            addView(home)
+            addView(away)
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.shootout_title)
+            .setMessage(R.string.shootout_body)
+            .setView(box)
+            .setPositiveButton(R.string.shootout_save, null)
+            .setNegativeButton(R.string.confirm_back, null)
+            .show()
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val h = home.text.toString().toIntOrNull()
+            val a = away.text.toString().toIntOrNull()
+            if (h == null || a == null || h == a) {
+                home.error = getString(R.string.shootout_need_winner)
+                return@setOnClickListener
+            }
+            dialog.dismiss()
+            done(h to a)
+        }
+    }
+
+    private fun finishMatch(f: FullTime, shootout: Pair<Int, Int>?) {
         val m = f.match
         val half = f.competition?.halfMinutes ?: 20
         val now = System.currentTimeMillis()
@@ -108,7 +153,7 @@ class ConfirmFullTimeActivity : LeagueXActivity() {
         val detail = getString(R.string.record_saved, Teams.code(m.homeTeamId), Teams.code(m.awayTeamId), Dates.time(Instant.now()))
         b.finish.isEnabled = false
         lifecycleScope.launch {
-            graph.matches.updateClock(m, ended, MatchRec.STATUS_FINISHED, getString(R.string.record_label_full_time), detail)
+            graph.matches.updateClock(m, ended, MatchRec.STATUS_FINISHED, getString(R.string.record_label_full_time), detail, shootout)
             setResult(RESULT_OK)
             startActivity(screen(MatchActivity::class).putExtra(Extras.ID, m.id))
             finish()

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.core.view.isVisible
 import com.leaguex.app.LeagueXActivity
 import com.leaguex.app.R
+import com.leaguex.app.data.rows.CompetitionRec
 import com.leaguex.app.databinding.ActivityCreateRulesBinding
 import com.leaguex.app.domain.CreateDraftStore
 import com.leaguex.app.domain.DraftProblem
@@ -23,17 +24,18 @@ class CreateRulesActivity : LeagueXActivity() {
         fitSystemBars(top = b.root, bottom = b.footer)
         createTop(b.top, b.steps, step = 3)
         backOn(b.top.back)
-        listOf(b.extraTimeCard, b.penaltiesNote, b.thirdPlaceCard).forEach { it.isVisible = false }
-
         val draft = CreateDraftStore.draft
+        val knockout = draft.kind == CompetitionRec.KIND_TOURNAMENT
+        // A level knockout match goes straight to penalties: extra time and a third-place match aren't offered.
+        listOf(b.extraTimeCard, b.thirdPlaceCard).forEach { it.isVisible = false }
+        b.penaltiesNote.isVisible = knockout
+        listOf(b.playEach, b.points, b.playoffsCard).forEach { it.isVisible = !knockout }
         b.homeAway.isChecked = draft.homeAndAway
         b.once.isChecked = !draft.homeAndAway
         b.win.setText(draft.pointsWin.toString())
         b.draw.setText(draft.pointsDraw.toString())
         b.loss.setText(draft.pointsLoss.toString())
         b.playoffs.bind(R.string.rules_playoffs, R.string.rules_playoffs_body, on = draft.playoffTeams > 0)
-        // Playoffs come with knockouts, which aren't offered yet.
-        b.playoffs.root.visibility = android.view.View.GONE
         b.matchLength.setSimpleItems(HALVES.map { getString(R.string.rules_halves, it) }.toTypedArray())
         b.matchLength.setText(getString(R.string.rules_halves, draft.halfMinutes), false)
 
@@ -44,7 +46,7 @@ class CreateRulesActivity : LeagueXActivity() {
                 pointsWin = b.win.value.toIntOrNull() ?: -1,
                 pointsDraw = b.draw.value.toIntOrNull() ?: -1,
                 pointsLoss = b.loss.value.toIntOrNull() ?: -1,
-                playoffTeams = 0,
+                playoffTeams = if (!knockout && b.playoffs.toggle.isChecked) PLAYOFF_TEAMS else 0,
                 halfMinutes = half,
             )
             val problems = updated.problems()
@@ -58,5 +60,8 @@ class CreateRulesActivity : LeagueXActivity() {
     private companion object {
         /** Half lengths in minutes: futsal's 20 to 30, then football's. */
         val HALVES = listOf(20, 25, 30, 35, 40, 45)
+
+        /** Playoffs are semi-finals and a final for the top four. */
+        const val PLAYOFF_TEAMS = 4
     }
 }
