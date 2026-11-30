@@ -33,6 +33,10 @@
     <string name="standings_empty_body">The table starts once the organizer approves teams.</string>
     <string name="standings_playoffs_after">The top %1$d go into the playoffs after the last matchday.</string>
     <string name="standings_no_playoffs">This league has no playoffs. The top of the table wins.</string>
+    <string name="standings_knockout_title">Knockout</string>
+    <string name="standings_champion">%1$s won the final.</string>
+    <string name="standings_knockout_round">Now playing: %1$s. Each round\'s matches are on Matches.</string>
+    <string name="standings_knockout_draw">The draw hasn\'t been made yet.</string>
     <string name="standings_no_stats_title">No stats yet</string>
     <string name="standings_no_stats_body">Goals, assists and cards show here once matches are recorded.</string>
 

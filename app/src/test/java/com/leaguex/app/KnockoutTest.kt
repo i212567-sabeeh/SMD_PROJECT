@@ -61,6 +61,13 @@ class KnockoutTest {
         assertTrue("the final is saved", TestViews.waitFor { league.matches.values.any { it.competitionId == cup.id && Bracket.stage(it.round) == 2 } })
         val final = league.matches.values.single { it.competitionId == cup.id && Bracket.stage(it.round) == 2 }
         assertEquals(setOf(bye.homeTeamId, played.homeTeamId), setOf(final.homeTeamId, final.awayTeamId))
+
+        // The final is played; Standings says who won it instead of showing a table.
+        league.matches[final.id] = final.copy(status = MatchRec.STATUS_FINISHED, homeScore = 1, awayScore = 0)
+        app.graph.picked.pick(cup.id)
+        val standings = FlowHarness.open(com.leaguex.app.league.StandingsActivity::class)
+        val champion = league.teams.getValue(final.homeTeamId!!).name
+        assertTrue("the champion is named", TestViews.waitFor { TestViews.textOf(standings.window.decorView).contains(app.getString(R.string.standings_champion, champion)) })
     }
 
     /** After a league's last matchday, its top four start the playoffs: 1st v 4th and 2nd v 3rd. */

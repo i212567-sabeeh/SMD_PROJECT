@@ -137,17 +137,34 @@ class StandingsActivity : LeagueXActivity() {
             )
             return
         }
+        val knockoutStarted = d.matches.any { Bracket.isKnockout(it.round) }
         when (shownTab) {
-            R.string.standings_table -> table(d, c)
+            // A knockout tournament has no table: it says where the tournament stands instead.
+            R.string.standings_table -> if (c.isLeague) table(d, c) else knockout(d)
             R.string.standings_playoffs -> {
-                b.playoffs.root.isVisible = true
-                b.playoffs.bind(
-                    R.drawable.ic_emoji_events, getString(R.string.standings_playoffs_title),
-                    if (c.playoffTeams > 0) getString(R.string.standings_playoffs_after, c.playoffTeams) else getString(R.string.standings_no_playoffs),
-                )
+                if (knockoutStarted || !c.isLeague) {
+                    knockout(d)
+                } else {
+                    b.playoffs.root.isVisible = true
+                    b.playoffs.bind(
+                        R.drawable.ic_emoji_events, getString(R.string.standings_playoffs_title),
+                        if (c.playoffTeams > 0) getString(R.string.standings_playoffs_after, c.playoffTeams) else getString(R.string.standings_no_playoffs),
+                    )
+                }
             }
             else -> stats(d)
         }
+    }
+
+    /** Who won the final, which round is being played, or that the draw is still to come. */
+    private fun knockout(d: StandingsData) {
+        val round = Bracket.latestRound(d.matches)
+        b.playoffs.root.isVisible = true
+        b.playoffs.bind(
+            R.drawable.ic_emoji_events, getString(R.string.standings_knockout_title),
+            Bracket.champion(d.matches)?.let { getString(R.string.standings_champion, Teams.name(it)) }
+                ?: if (round.isEmpty()) getString(R.string.standings_knockout_draw) else getString(R.string.standings_knockout_round, Bracket.stageName(round.size)),
+        )
     }
 
     private fun table(d: StandingsData, c: com.leaguex.app.data.rows.CompetitionRec) {
