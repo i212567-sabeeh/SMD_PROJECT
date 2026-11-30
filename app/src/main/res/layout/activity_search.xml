@@ -74,6 +74,31 @@
             android:text="@string/search_tab_players" />
     </com.google.android.material.tabs.TabLayout>
 
+    <com.google.android.material.chip.ChipGroup
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/page_margin"
+        android:paddingEnd="@dimen/page_margin"
+        android:paddingTop="8dp"
+        app:chipSpacingHorizontal="8dp">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/city"
+            style="@style/Widget.LeagueX.Chip.Filter.Dropdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checkable="false"
+            android:text="@string/search_city_filter" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/position"
+            style="@style/Widget.LeagueX.Chip.Filter.Dropdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checkable="false"
+            android:text="@string/search_position_filter" />
+    </com.google.android.material.chip.ChipGroup>
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/results"
         android:layout_width="match_parent"
@@ -87,42 +112,6 @@
             android:layout_height="wrap_content"
             android:divider="@drawable/gap_16"
             android:paddingTop="16dp">
-
-            <com.google.android.material.chip.ChipGroup
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:chipSpacingHorizontal="8dp"
-                app:chipSpacingVertical="8dp">
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/city"
-                    style="@style/Widget.LeagueX.Chip.Filter.Dropdown"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checkable="true"
-                    android:checked="true"
-                    tools:text="Islamabad" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/position"
-                    style="@style/Widget.LeagueX.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="@string/position_forward" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/moreFilters"
-                    style="@style/Widget.LeagueX.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checkable="false"
-                    android:text="@string/search_more_filters"
-                    app:chipIcon="@drawable/ic_tune"
-                    app:chipIconSize="18dp"
-                    app:chipIconTint="@color/ink"
-                    app:chipIconVisible="true" />
-            </com.google.android.material.chip.ChipGroup>
 
             <TextView
                 android:id="@+id/count"

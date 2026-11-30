@@ -54,6 +54,32 @@ class SearchRepositoryTest {
     }
 
     @Test
+    fun cityAndPositionFilterOnlineAndCachedResults() = runTest {
+        val connectivity = FakeConnectivity(online = true)
+        val search = SearchRepository(remote, db, connectivity)
+        remote.competitions["c1"] = CompetitionRec("c1", name = "United", city = "Lahore", organizerId = "me")
+        remote.teams["t1"] = TeamRec("t1", "United", "UNI", captainId = "p1")
+        remote.profiles["p1"] = ProfileRec("p1", "United", listOf("Forward"), city = "Lahore")
+        remote.profiles["p2"] = ProfileRec("p2", "United", listOf("Defender"), city = "Lahore")
+        remote.profiles["p3"] = ProfileRec("p3", "United", listOf("Forward"), city = "Karachi")
+        search.search("United")
+
+        val cityResults = search.search("", city = "Lahore")
+        val positionResults = search.search("United", city = "Lahore", position = "Forward")
+        assertEquals(listOf("c1"), cityResults.leagues.map { it.id })
+        assertTrue(cityResults.teams.isEmpty())
+        assertEquals(setOf("p1", "p2"), cityResults.players.map { it.id }.toSet())
+        assertEquals(listOf("p1"), positionResults.players.map { it.id })
+        assertTrue(positionResults.leagues.isEmpty())
+
+        connectivity.state.value = false
+        val cached = search.search("", city = "Lahore")
+        assertEquals(cityResults.copy(players = emptyList()), cached.copy(players = emptyList()))
+        assertEquals(cityResults.players.toSet(), cached.players.toSet())
+        assertEquals(positionResults, search.search("United", city = "Lahore", position = "Forward"))
+    }
+
+    @Test
     fun blankIsEmpty() = runTest {
         remote.failure = IllegalStateException("a blank search mustn't reach the backend")
         val results = SearchRepository(remote, db, FakeConnectivity(online = true)).search("   ")

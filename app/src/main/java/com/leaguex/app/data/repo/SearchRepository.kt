@@ -17,7 +17,6 @@ data class SearchResults(
     val teams: List<TeamRec> = emptyList(),
     val players: List<ProfileRec> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = leagues.isEmpty() && teams.isEmpty() && players.isEmpty()
     val size: Int get() = leagues.size + teams.size + players.size
 }
 
@@ -31,11 +30,18 @@ class SearchRepository(
     private val db: LocalDb,
     private val connectivity: Connectivity,
 ) {
-    suspend fun search(query: String): SearchResults {
+    suspend fun search(query: String, city: String? = null, position: String? = null): SearchResults {
         val q = query.trim()
-        if (q.isEmpty()) return SearchResults()
+        if (q.isEmpty() && city == null && position == null) return SearchResults()
+        // Teams don't have a city; position applies only to players.
+        val includeLeagues = position == null
+        val includeTeams = city == null && position == null
         val online = attempt(connectivity) {
-            SearchResults(remote.searchCompetitions(q, LIMIT), remote.searchTeams(q, LIMIT), remote.searchProfiles(q, null, LIMIT))
+            SearchResults(
+                leagues = if (includeLeagues) remote.searchCompetitions(q, LIMIT, city) else emptyList(),
+                teams = if (includeTeams) remote.searchTeams(q, LIMIT) else emptyList(),
+                players = remote.searchProfiles(q, position, LIMIT, city),
+            )
         }
         if (online is Outcome.Ok) {
             val found = online.value
@@ -45,10 +51,19 @@ class SearchRepository(
             return found
         }
         val wanted = fold(q)
+        val wantedCity = city?.let(::fold)
         return SearchResults(
-            db.competitions().all().filter { fold(it.name).contains(wanted) }.take(LIMIT),
-            db.teams().all().filter { fold(it.name).contains(wanted) || fold(it.shortCode) == wanted }.take(LIMIT),
-            db.people().all().filter { fold(it.fullName).contains(wanted) }.take(LIMIT),
+            leagues = if (includeLeagues) db.competitions().all()
+                .filter { fold(it.name).contains(wanted) && (wantedCity == null || it.city?.let(::fold) == wantedCity) }
+                .take(LIMIT) else emptyList(),
+            teams = if (includeTeams) db.teams().all()
+                .filter { fold(it.name).contains(wanted) || fold(it.shortCode) == wanted }
+                .take(LIMIT) else emptyList(),
+            players = db.people().all().filter {
+                fold(it.fullName).contains(wanted) &&
+                    (wantedCity == null || it.city?.let(::fold) == wantedCity) &&
+                    (position == null || position in it.positions)
+            }.take(LIMIT),
         )
     }
 

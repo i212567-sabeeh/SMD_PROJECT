@@ -32,7 +32,13 @@ sealed interface Trail {
 }
 
 /** A player in a list: name, an optional meta line ("Forward, #11") and shirt [number], and what's on the right. */
-data class PlayerRow(val name: String, val meta: String? = null, val trail: Trail = Trail.Chevron, val number: Int? = null)
+data class PlayerRow(
+    val name: String,
+    val meta: String? = null,
+    val trail: Trail = Trail.Chevron,
+    val number: Int? = null,
+    val id: String? = null,
+)
 
 /**
  * Players as ui.js playerRow() lists them; [compact] rows are 56dp. Tapping "Invite" turns it into "Invite sent";

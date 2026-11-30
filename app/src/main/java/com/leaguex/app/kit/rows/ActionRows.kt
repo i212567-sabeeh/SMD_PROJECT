@@ -12,6 +12,7 @@ data class ActionRow(
     val title: String,
     val meta: String,
     val action: String? = null,
+    val id: String? = null,
 )
 
 /**
