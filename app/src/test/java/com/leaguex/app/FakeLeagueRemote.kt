@@ -136,12 +136,21 @@ class FakeLeagueRemote : LeagueRemote {
     override suspend fun removeMember(teamId: String, playerId: String) = check().let { members.removeAll { it.teamId == teamId && it.playerId == playerId }; Unit }
     override suspend fun profiles(ids: List<String>) = check().let { ids.mapNotNull { profiles[it] } }
 
-    override suspend fun searchCompetitions(query: String, limit: Int) =
-        check().let { competitions.values.filter { it.name.contains(query.trim(), ignoreCase = true) }.take(limit) }
+    override suspend fun searchCompetitions(query: String, province: String?, city: String?, limit: Int) =
+        check().let {
+            competitions.values.filter {
+                it.name.contains(query.trim(), ignoreCase = true) && (province == null || it.province == province) && (city == null || it.city == city)
+            }.take(limit)
+        }
     override suspend fun searchTeams(query: String, limit: Int) =
         check().let { teams.values.filter { it.name.contains(query.trim(), ignoreCase = true) }.take(limit) }
-    override suspend fun searchProfiles(query: String, position: String?, limit: Int) =
-        check().let { profiles.values.filter { it.fullName.contains(query.trim(), ignoreCase = true) && (position == null || position in it.positions) }.take(limit) }
+    override suspend fun searchProfiles(query: String, positions: Collection<String>, province: String?, city: String?, limit: Int) =
+        check().let {
+            profiles.values.filter {
+                it.fullName.contains(query.trim(), ignoreCase = true) && (positions.isEmpty() || it.positions.any { p -> p in positions }) &&
+                    (province == null || it.province == province) && (city == null || it.city == city)
+            }.take(limit)
+        }
 
     override suspend fun entries(competitionId: String) = check().let { entries.filter { it.competitionId == competitionId } }
     override suspend fun entriesOfTeams(teamIds: List<String>) = check().let { entries.filter { it.teamId in teamIds } }

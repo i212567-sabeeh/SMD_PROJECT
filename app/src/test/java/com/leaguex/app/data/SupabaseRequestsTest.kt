@@ -53,6 +53,22 @@ class SupabaseRequestsTest {
         assertFalse("joined_at has a default", "joined_at" in sent.single().url.encodedQuery)
     }
 
+    /** Search filters become PostgREST filters: any of the positions, the province and the city; a blank name isn't one. */
+    @Test
+    fun searchFiltersBecomeQueryParameters() = runTest {
+        remote.searchProfiles("", listOf("Winger", "Forward"), "Punjab", "Lahore", 20)
+        val query = java.net.URLDecoder.decode(sent.single().url.encodedQuery, "UTF-8")
+        org.junit.Assert.assertTrue(query, query.contains("positions=ov.{Winger,Forward}"))
+        org.junit.Assert.assertTrue(query, query.contains("province=eq.Punjab"))
+        org.junit.Assert.assertTrue(query, query.contains("city=eq.Lahore"))
+        assertFalse(query, query.contains("full_name"))
+
+        remote.searchCompetitions("futsal", null, "Karachi", 20)
+        val leagues = java.net.URLDecoder.decode(sent.last().url.encodedQuery, "UTF-8")
+        org.junit.Assert.assertTrue(leagues, leagues.contains("city=eq.Karachi") && leagues.contains("name=ilike.%futsal%"))
+        assertFalse(leagues, leagues.contains("province"))
+    }
+
     @Test
     fun addingATeamSendsOnlyTheColumnsItSets() = runTest {
         remote.addTeam("c1", "t1")

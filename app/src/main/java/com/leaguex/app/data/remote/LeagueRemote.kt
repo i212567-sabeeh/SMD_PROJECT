@@ -52,9 +52,12 @@ interface LeagueRemote {
     suspend fun removeMember(teamId: String, playerId: String)
     suspend fun profiles(ids: List<String>): List<ProfileRec>
 
-    suspend fun searchCompetitions(query: String, limit: Int): List<CompetitionRec>
+    /** Leagues whose name has [query] (any name when blank), in [province] and [city] when they're given. */
+    suspend fun searchCompetitions(query: String, province: String?, city: String?, limit: Int): List<CompetitionRec>
     suspend fun searchTeams(query: String, limit: Int): List<TeamRec>
-    suspend fun searchProfiles(query: String, position: String?, limit: Int): List<ProfileRec>
+
+    /** Players whose name has [query] (any name when blank), who play any of [positions], in [province] and [city]. */
+    suspend fun searchProfiles(query: String, positions: Collection<String>, province: String?, city: String?, limit: Int): List<ProfileRec>
 
     suspend fun entries(competitionId: String): List<EntryRec>
     suspend fun entriesOfTeams(teamIds: List<String>): List<EntryRec>
@@ -185,17 +188,26 @@ class SupabaseLeagueRemote(private val client: () -> SupabaseClient) : LeagueRem
     override suspend fun profiles(ids: List<String>): List<ProfileRec> =
         if (ids.isEmpty()) emptyList() else table("profiles").select { filter { isIn("id", ids) } }.decodeList()
 
-    override suspend fun searchCompetitions(query: String, limit: Int): List<CompetitionRec> =
-        table("competitions").select { filter { ilike("name", likePattern(query)) }; limit(limit.toLong()) }.decodeList()
+    override suspend fun searchCompetitions(query: String, province: String?, city: String?, limit: Int): List<CompetitionRec> =
+        table("competitions").select {
+            filter {
+                if (query.isNotBlank()) ilike("name", likePattern(query))
+                if (province != null) eq("province", province)
+                if (city != null) eq("city", city)
+            }
+            limit(limit.toLong())
+        }.decodeList()
 
     override suspend fun searchTeams(query: String, limit: Int): List<TeamRec> =
         table("teams").select { filter { ilike("name", likePattern(query)) }; limit(limit.toLong()) }.decodeList()
 
-    override suspend fun searchProfiles(query: String, position: String?, limit: Int): List<ProfileRec> =
+    override suspend fun searchProfiles(query: String, positions: Collection<String>, province: String?, city: String?, limit: Int): List<ProfileRec> =
         table("profiles").select {
             filter {
                 if (query.isNotBlank()) ilike("full_name", likePattern(query))
-                if (position != null) contains("positions", listOf(position))
+                if (positions.isNotEmpty()) overlaps("positions", positions.toList())
+                if (province != null) eq("province", province)
+                if (city != null) eq("city", city)
             }
             limit(limit.toLong())
         }.decodeList()

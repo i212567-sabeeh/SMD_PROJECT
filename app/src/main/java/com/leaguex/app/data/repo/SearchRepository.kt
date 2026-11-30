@@ -22,20 +22,44 @@ data class SearchResults(
 }
 
 /**
- * Finds leagues, teams and players by name. Online it asks the backend (a case-insensitive match, with the query's own
- * % and _ taken literally) and keeps what it found on the phone; offline, or when the backend can't be reached, it
- * searches the phone's copy, ignoring case and Unicode forms, so Urdu names are found as typed.
+ * 11 Filters: where (a province, a city) and which positions (any of them). A place narrows leagues and players; a
+ * position is about players only; teams have no place or position, so any filter leaves them out.
+ */
+data class SearchFilters(
+    val province: String? = null,
+    val city: String? = null,
+    val positions: Set<String> = emptySet(),
+) {
+    val isEmpty: Boolean get() = province == null && city == null && positions.isEmpty()
+
+    fun placeMatches(province: String?, city: String?): Boolean =
+        (this.province == null || this.province == province) && (this.city == null || this.city == city)
+
+    fun positionMatches(positions: List<String>): Boolean = this.positions.isEmpty() || positions.any { it in this.positions }
+}
+
+/**
+ * Finds leagues, teams and players by name, narrowed by [SearchFilters]; with a filter on, a blank name finds everyone
+ * who matches it. Online it asks the backend (a case-insensitive match, with the query's own % and _ taken literally)
+ * and keeps what it found on the phone; offline, or when the backend can't be reached, it searches the phone's copy,
+ * ignoring case and Unicode forms, so Urdu names are found as typed.
  */
 class SearchRepository(
     private val remote: LeagueRemote,
     private val db: LocalDb,
     private val connectivity: Connectivity,
 ) {
-    suspend fun search(query: String): SearchResults {
+    suspend fun search(query: String, filters: SearchFilters = SearchFilters()): SearchResults {
         val q = query.trim()
-        if (q.isEmpty()) return SearchResults()
+        if (q.isEmpty() && filters.isEmpty) return SearchResults()
+        val leagues = filters.positions.isEmpty()
+        val teams = filters.isEmpty
         val online = attempt(connectivity) {
-            SearchResults(remote.searchCompetitions(q, LIMIT), remote.searchTeams(q, LIMIT), remote.searchProfiles(q, null, LIMIT))
+            SearchResults(
+                if (leagues) remote.searchCompetitions(q, filters.province, filters.city, LIMIT) else emptyList(),
+                if (teams) remote.searchTeams(q, LIMIT) else emptyList(),
+                remote.searchProfiles(q, filters.positions, filters.province, filters.city, LIMIT),
+            )
         }
         if (online is Outcome.Ok) {
             val found = online.value
@@ -46,9 +70,13 @@ class SearchRepository(
         }
         val wanted = fold(q)
         return SearchResults(
-            db.competitions().all().filter { fold(it.name).contains(wanted) }.take(LIMIT),
-            db.teams().all().filter { fold(it.name).contains(wanted) || fold(it.shortCode) == wanted }.take(LIMIT),
-            db.people().all().filter { fold(it.fullName).contains(wanted) }.take(LIMIT),
+            if (!leagues) emptyList() else db.competitions().all()
+                .filter { fold(it.name).contains(wanted) && filters.placeMatches(it.province, it.city) }.take(LIMIT),
+            if (!teams) emptyList() else db.teams().all()
+                .filter { fold(it.name).contains(wanted) || fold(it.shortCode) == wanted }.take(LIMIT),
+            db.people().all()
+                .filter { fold(it.fullName).contains(wanted) && filters.placeMatches(it.province, it.city) && filters.positionMatches(it.positions) }
+                .take(LIMIT),
         )
     }
 

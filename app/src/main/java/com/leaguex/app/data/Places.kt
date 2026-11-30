@@ -2,7 +2,7 @@ package com.leaguex.app.data
 
 /**
  * Pakistan's provinces and territories with their main cities, for the province and city pickers on profiles and
- * competitions. (Searching by place is left for later.)
+ * competitions, and for Search's place filter.
  */
 object Places {
 
@@ -24,4 +24,10 @@ object Places {
     val provinces: List<String> = CITIES.keys.toList()
 
     fun citiesIn(province: String?): List<String> = CITIES[province].orEmpty()
+
+    /** Every city, province by province. */
+    val allCities: List<String> = CITIES.values.flatten()
+
+    /** The province [city] is in, or null for a city that isn't listed. */
+    fun provinceOf(city: String): String? = CITIES.entries.firstOrNull { city in it.value }?.key
 }

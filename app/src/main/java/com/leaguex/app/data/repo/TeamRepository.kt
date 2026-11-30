@@ -214,7 +214,7 @@ class TeamRepository(
     }
 
     suspend fun searchPlayers(query: String, position: String?): Outcome<List<ProfileRec>> = attempt(connectivity) {
-        remote.searchProfiles(query, position, 20).also { db.people().upsert(*it.toTypedArray()) }
+        remote.searchProfiles(query, listOfNotNull(position), null, null, 20).also { db.people().upsert(*it.toTypedArray()) }
     }
 
     suspend fun searchTeams(query: String): Outcome<List<TeamRec>> = attempt(connectivity) {
